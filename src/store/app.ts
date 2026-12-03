@@ -171,6 +171,17 @@ export async function setDocumentFlags(path: string, flags: { pinned?: boolean; 
   }
 }
 
+export async function clearHistory() {
+  try {
+    await backend.clearHistory();
+    set((s) => ({ closed: [], tabs: s.tabs.map((t) => ({ ...t, view: undefined })) }));
+    await refreshRecents();
+    toast("Reading history cleared.", "success");
+  } catch (e) {
+    toast(errorMessage(e), "error");
+  }
+}
+
 export async function forgetDocument(path: string) {
   set((s) => ({ recents: s.recents.filter((d) => d.path !== path) }));
   await backend.forgetDocument(path).catch((e) => toast(errorMessage(e), "error"));
