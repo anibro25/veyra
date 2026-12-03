@@ -35,20 +35,34 @@ export function Thumbnails({
   // Page shape from page 1 (thumbnail slots share it; images keep their own ratio).
   useEffect(() => {
     let live = true;
-    doc.getPage(1).then((page) => {
-      const vp = page.getViewport({ scale: 1, rotation: page.rotate + rotation });
-      if (live) setAspect(vp.height / vp.width);
-    });
+    doc
+      .getPage(1)
+      .then((page) => {
+        const vp = page.getViewport({ scale: 1, rotation: page.rotate + rotation });
+        if (live) setAspect(vp.height / vp.width);
+      })
+      .catch(() => undefined);
     return () => {
       live = false;
     };
   }, [doc, rotation]);
+
+  // Results from an older document/rotation are discarded via this generation key.
+  const generation = useRef(0);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   // Rotation invalidates every rendered image.
   useEffect(() => {
     const images = cache.current;
     const pending = requested.current;
     const q = queue.current;
+    generation.current++;
     return () => {
       q.clear();
       images.forEach((url) => URL.revokeObjectURL(url));
@@ -89,7 +103,7 @@ export function Thumbnails({
 
   // Render visible thumbnails; evict far ones.
   useEffect(() => {
-    let live = true;
+    const gen = generation.current;
     for (let i = range.start; i < range.end; i++) {
       const page = i + 1;
       if (cache.current.has(page) || requested.current.has(page)) continue;
@@ -97,7 +111,7 @@ export function Thumbnails({
       queue.current
         .run(() => renderThumbnailUrl(doc, page, THUMB_WIDTH, rotation))
         .then((url) => {
-          if (!live) {
+          if (!mounted.current || gen !== generation.current) {
             URL.revokeObjectURL(url);
             return;
           }
@@ -115,9 +129,6 @@ export function Thumbnails({
         requested.current.delete(page);
       }
     }
-    return () => {
-      live = false;
-    };
   }, [range, doc, rotation]);
 
   const items = [];

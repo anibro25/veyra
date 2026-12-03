@@ -846,13 +846,13 @@ export function PdfReader({ tab, active }: { tab: DocTab; active: boolean }) {
 
       <div className="flex min-h-0 flex-1">
         {!chromeHidden && sidebarOpen && doc && (
-          <aside className="flex w-[212px] shrink-0 flex-col border-r border-border bg-surface" aria-label="Navigation">
+          <aside className="flex w-[236px] shrink-0 flex-col border-r border-border bg-surface" aria-label="Navigation">
             <div className="flex h-10 shrink-0 items-center gap-0.5 border-b border-border px-1.5" role="tablist">
               {(
                 [
-                  ["thumbnails", "Pages", <LayoutPanelLeft key="t" size={15} />],
-                  ["outline", "Outline", <ListTree key="o" size={15} />],
-                  ["bookmarks", "Bookmarks", <Bookmark key="b" size={15} />],
+                  ["thumbnails", "Pages", <LayoutPanelLeft key="t" size={14} />],
+                  ["outline", "Outline", <ListTree key="o" size={14} />],
+                  ["bookmarks", "Bookmarks", <Bookmark key="b" size={14} />],
                 ] as const
               ).map(([id, label, icon]) => (
                 <button
@@ -862,7 +862,7 @@ export function PdfReader({ tab, active }: { tab: DocTab; active: boolean }) {
                   aria-selected={panel === id}
                   onClick={() => setPanel(id)}
                   className={cx(
-                    "flex h-7 flex-1 items-center justify-center gap-1.5 rounded-md text-[12px] transition-colors",
+                    "flex h-7 min-w-0 flex-1 items-center justify-center gap-1 rounded-md px-1 text-[11.5px] transition-colors",
                     panel === id ? "bg-hover text-text" : "text-muted hover:text-text",
                   )}
                 >

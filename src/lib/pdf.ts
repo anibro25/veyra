@@ -71,7 +71,6 @@ async function renderToCanvas(
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
   await page.render({ canvas, viewport }).promise;
-  page.cleanup();
   return canvas;
 }
 
