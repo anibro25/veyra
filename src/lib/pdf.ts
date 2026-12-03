@@ -6,6 +6,9 @@ import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import { backend } from "./backend";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+// The PDF.js viewer component reads the core library from this global, so it must be
+// set before pdf_viewer.mjs is evaluated (main.tsx imports this module first).
+(globalThis as unknown as { pdfjsLib: typeof pdfjs }).pdfjsLib = pdfjs;
 
 export { pdfjs };
 export type { PDFDocumentProxy };
