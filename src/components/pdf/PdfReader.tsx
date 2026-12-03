@@ -195,7 +195,7 @@ export function PdfReader({ tab, active }: { tab: DocTab; active: boolean }) {
       }
       if (!loaded) return;
       if (cancelled) {
-        loaded.destroy();
+        loaded.loadingTask.destroy();
         return;
       }
       const pdf: PDFDocumentProxy = loaded;
@@ -233,7 +233,7 @@ export function PdfReader({ tab, active }: { tab: DocTab; active: boolean }) {
 
     return () => {
       cancelled = true;
-      loaded?.destroy();
+      loaded?.loadingTask.destroy();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path, reloadKey]);

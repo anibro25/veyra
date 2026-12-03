@@ -29,7 +29,6 @@ export async function loadPdf(path: string, password?: string): Promise<PDFDocum
     standardFontDataUrl: assetUrl("standard_fonts"),
     wasmUrl: assetUrl("wasm"),
     iccUrl: assetUrl("iccs"),
-    isEvalSupported: false,
     enableXfa: false,
   });
   try {
