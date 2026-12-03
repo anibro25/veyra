@@ -1,0 +1,240 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* Design tokens are CSS variables so themes, accent and density switch at runtime. */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-elevated: var(--elevated);
+  --color-hover: var(--hover);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-danger: var(--danger);
+  --color-canvas: var(--canvas);
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+}
+
+:root {
+  --accent: #5b8cff;
+  --accent-fg: #ffffff;
+  --radius: 8px;
+  --toolbar-h: 46px;
+  --tab-h: 34px;
+  --row-h: 34px;
+  --gap: 12px;
+  --ui-font-size: 14px;
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  --bg: #eef0f4;
+  --surface: #f8f9fb;
+  --surface-2: #eceef3;
+  --elevated: #ffffff;
+  --hover: rgb(15 23 42 / 0.055);
+  --border: rgb(15 23 42 / 0.1);
+  --border-strong: rgb(15 23 42 / 0.2);
+  --text: #111827;
+  --muted: #545d6e;
+  --subtle: #8a92a3;
+  --danger: #d93c46;
+  --canvas: #e3e6ec;
+  --shadow: 0 1px 2px rgb(15 23 42 / 0.06), 0 8px 24px rgb(15 23 42 / 0.08);
+  --page-shadow: 0 1px 3px rgb(15 23 42 / 0.12), 0 6px 18px rgb(15 23 42 / 0.08);
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg: #0b0f17;
+  --surface: #10151f;
+  --surface-2: #151b27;
+  --elevated: #1a2130;
+  --hover: rgb(148 163 184 / 0.08);
+  --border: rgb(148 163 184 / 0.12);
+  --border-strong: rgb(148 163 184 / 0.24);
+  --text: #e7eaf0;
+  --muted: #9aa3b4;
+  --subtle: #677085;
+  --danger: #f2626c;
+  --canvas: #070a10;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 12px 32px rgb(0 0 0 / 0.35);
+  --page-shadow: 0 1px 3px rgb(0 0 0 / 0.5), 0 8px 24px rgb(0 0 0 / 0.35);
+  color-scheme: dark;
+}
+
+/* Windows 11 Mica: let the backdrop show through the app chrome only. */
+html.mica[data-theme="dark"] {
+  --bg: rgb(11 15 23 / 0.55);
+  --surface: rgb(16 21 31 / 0.62);
+}
+html.mica[data-theme="light"] {
+  --bg: rgb(238 240 244 / 0.55);
+  --surface: rgb(248 249 251 / 0.66);
+}
+html.mica,
+html.mica body {
+  background: transparent;
+}
+
+[data-contrast="high"][data-theme="dark"] {
+  --border: rgb(255 255 255 / 0.45);
+  --border-strong: rgb(255 255 255 / 0.7);
+  --text: #ffffff;
+  --muted: #d6dbe5;
+  --subtle: #b5bcc9;
+  --hover: rgb(255 255 255 / 0.14);
+}
+[data-contrast="high"][data-theme="light"] {
+  --border: rgb(0 0 0 / 0.5);
+  --border-strong: rgb(0 0 0 / 0.75);
+  --text: #000000;
+  --muted: #1f2937;
+  --subtle: #374151;
+  --hover: rgb(0 0 0 / 0.1);
+}
+
+[data-density="compact"] {
+  --toolbar-h: 40px;
+  --tab-h: 30px;
+  --row-h: 30px;
+  --gap: 8px;
+}
+[data-density="spacious"] {
+  --toolbar-h: 52px;
+  --tab-h: 38px;
+  --row-h: 40px;
+  --gap: 16px;
+}
+
+html {
+  font-size: var(--ui-font-size);
+}
+html,
+body,
+#root {
+  height: 100%;
+  overflow: hidden;
+}
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  cursor: default;
+}
+
+input,
+textarea,
+[data-selectable] {
+  user-select: text;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-radius: 4px;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+/* Slim scrollbars that match the theme. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+[data-motion="reduced"] *,
+[data-motion="reduced"] *::before,
+[data-motion="reduced"] *::after {
+  transition-duration: 0ms !important;
+  animation-duration: 0ms !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
+}
+
+@keyframes veyra-pop {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes veyra-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.anim-pop {
+  animation: veyra-pop 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.anim-fade {
+  animation: veyra-fade 120ms ease-out;
+}
+
+/* ---------------------------------------------------------------- PDF viewer */
+
+.veyra-viewer-container {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  background: var(--canvas);
+  outline: none;
+}
+.veyra-viewer-container .pdfViewer {
+  padding: 16px 0 32px;
+}
+.veyra-viewer-container .pdfViewer.removePageBorders .page {
+  margin: 0 auto 14px;
+  box-shadow: var(--page-shadow);
+  border-radius: 2px;
+}
+.veyra-viewer-container .pdfViewer.scrollHorizontal,
+.veyra-viewer-container .pdfViewer.scrollWrapped {
+  padding: 16px;
+}
+.veyra-viewer-container .pdfViewer .spread .page {
+  margin-inline: 6px;
+}
+
+/* Reading tones for the rendered pages (UI colours are unaffected). */
+[data-page-tone="night"] .pdfViewer .page .canvasWrapper {
+  filter: invert(0.92) hue-rotate(180deg) contrast(0.92);
+}
+[data-page-tone="sepia"] .pdfViewer .page .canvasWrapper {
+  filter: sepia(0.35) brightness(0.97) contrast(0.96);
+}
+
+.veyra-presentation .veyra-viewer-container {
+  background: #000;
+}
+.veyra-presentation .veyra-viewer-container .pdfViewer .page {
+  box-shadow: none;
+  margin-bottom: 0;
+}
+.veyra-presentation .veyra-viewer-container {
+  scrollbar-width: none;
+}

@@ -1,0 +1,78 @@
+mod commands;
+mod db;
+#[cfg(windows)]
+mod win;
+
+use std::sync::Mutex;
+use tauri::{Emitter, Manager};
+
+/// Document paths passed on the command line when VEYRA was started.
+pub struct LaunchFiles(pub Mutex<Vec<String>>);
+
+fn document_args(args: &[String]) -> Vec<String> {
+    args.iter()
+        .skip(1)
+        .filter(|a| !a.starts_with('-'))
+        .filter(|a| std::path::Path::new(a).is_file())
+        .cloned()
+        .collect()
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let args: Vec<String> = std::env::args().collect();
+
+    tauri::Builder::default()
+        // Must be registered first: a second launch forwards its files to this window.
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+            let files = document_args(&argv);
+            if !files.is_empty() {
+                let _ = app.emit("open-files", files);
+            }
+        }))
+        .plugin(tauri_plugin_window_state::Builder::default().build())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        .manage(LaunchFiles(Mutex::new(document_args(&args))))
+        .setup(|app| {
+            let dir = app.path().app_data_dir()?;
+            std::fs::create_dir_all(&dir)?;
+            let conn = db::open(&dir.join("veyra.db"))?;
+            app.manage(db::Db(Mutex::new(conn)));
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::read_file,
+            commands::file_info,
+            commands::list_pdfs_in_folder,
+            commands::take_launch_files,
+            commands::app_data_dir,
+            commands::get_settings,
+            commands::set_setting,
+            commands::record_open,
+            commands::get_document,
+            commands::list_documents,
+            commands::update_view_state,
+            commands::set_document_flags,
+            commands::set_thumbnail,
+            commands::forget_document,
+            commands::clear_history,
+            commands::list_bookmarks,
+            commands::add_bookmark,
+            commands::rename_bookmark,
+            commands::delete_bookmark,
+            commands::save_session,
+            commands::load_session,
+            commands::backup_database,
+            commands::apply_mica,
+            commands::open_with_status,
+            commands::set_open_with,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running VEYRA");
+}
