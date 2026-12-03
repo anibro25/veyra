@@ -771,7 +771,7 @@ export function PdfReader({ tab, active }: { tab: DocTab; active: boolean }) {
               e.preventDefault();
               const n = parseInt(pageInput, 10);
               if (Number.isFinite(n)) goToPage(n);
-              else setPageInput(String(page));
+              else setPageInput(String(viewerRef.current?.currentPageNumber ?? page));
               containerRef.current?.focus({ preventScroll: true });
             }}
           >
@@ -779,7 +779,7 @@ export function PdfReader({ tab, active }: { tab: DocTab; active: boolean }) {
               ref={pageInputRef}
               value={pageInput}
               onChange={(e) => setPageInput(e.target.value.replace(/[^0-9]/g, ""))}
-              onBlur={() => setPageInput(String(page))}
+              onBlur={() => setPageInput(String(viewerRef.current?.currentPageNumber ?? pageRef.current))}
               aria-label="Page number"
               inputMode="numeric"
               className="h-7 w-12 rounded-md border border-border bg-bg text-center text-[12.5px] text-text outline-none focus:border-accent"
