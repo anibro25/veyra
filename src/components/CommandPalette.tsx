@@ -102,7 +102,6 @@ function PaletteDialog() {
     return [...special, ...ranked];
   }, [items, query, ctx]);
 
-  useEffect(() => setIndex(0), [query]);
   useEffect(() => {
     listRef.current?.querySelector(`[data-index="${index}"]`)?.scrollIntoView({ block: "nearest" });
   }, [index]);
@@ -127,7 +126,10 @@ function PaletteDialog() {
           <input
             ref={inputRef}
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setIndex(0);
+            }}
             onKeyDown={(e) => {
               if (e.key === "ArrowDown") {
                 e.preventDefault();
