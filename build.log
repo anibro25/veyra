@@ -1,0 +1,53 @@
+        Info Looking up installed tauri packages to check mismatched versions...
+     Running beforeBuildCommand `npm run build`
+
+> veyra@0.2.0 build
+> npm run assets && tsc --noEmit && vite build
+
+
+> veyra@0.2.0 assets
+> node scripts/copy-pdfjs-assets.mjs
+
+PDF.js assets copied to public/pdfjs
+[36mvite v6.4.6 [32mbuilding for production...[36m[39m
+transforming...
+[32m✓[39m 1882 modules transformed.
+rendering chunks...
+computing gzip size...
+[2mdist/[22m[32mindex.html                                      [39m[1m[2m    0.46 kB[22m[1m[22m[2m │ gzip:   0.29 kB[22m
+[2mdist/[22m[2massets/[22m[32mcursor-editorTextHighlight-kG3uUOwL.svg  [39m[1m[2m    5.40 kB[22m[1m[22m[2m │ gzip:   2.15 kB[22m
+[2mdist/[22m[2massets/[22m[32mpdf.worker.min-CLrFZWeq.mjs              [39m[1m[2m1,312.45 kB[22m[1m[22m
+[2mdist/[22m[2massets/[22m[35mindex-ChwSvo0m.css                       [39m[1m[2m  222.33 kB[22m[1m[22m[2m │ gzip:  46.75 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex-C-WZtm1i.js                        [39m[1m[2m1,929.22 kB[22m[1m[22m[2m │ gzip: 638.43 kB[22m
+[32m✓ built in 4.96s[39m
+[1m[92m    Updating[0m crates.io index
+[1m[92m     Locking[0m 479 packages to highest compatible versions
+[1m[92m      Adding[0m rusqlite v0.32.1 [1m[33m(available: v0.43.0)[0m
+[1m[92m      Adding[0m target-lexicon v0.13.5 [1m[33m(available: v0.13.6)[0m
+[1m[92m      Adding[0m window-vibrancy v0.6.0 [1m[33m(available: v0.8.1)[0m
+[1m[92m      Adding[0m winreg v0.52.0 [1m[33m(available: v0.56.0)[0m
+[1m[92m   Compiling[0m veyra v0.2.0 (/home/runner/work/veyra/veyra/src-tauri)
+[1m[92m    Finished[0m `release` profile [optimized] target(s) in 1m 44s
+       Built application at: /home/runner/work/veyra/veyra/src-tauri/target/release/veyra
+        Info Patching /home/runner/work/veyra/veyra/src-tauri/target/release/veyra with bundle type information: deb
+    Bundling VEYRA_0.2.0_amd64.deb (/home/runner/work/veyra/veyra/src-tauri/target/release/bundle/deb/VEYRA_0.2.0_amd64.deb)
+ Downloading https://github.com/tauri-apps/tauri-gstreamer-plugin/releases/download/gst-plugin-tauri-v0.0.2/libgsttauriasset-x86_64.so
+        Info validating hash
+        Info Patching /home/runner/work/veyra/veyra/src-tauri/target/release/veyra with bundle type information: rpm
+    Bundling VEYRA-0.2.0-1.x86_64.rpm (/home/runner/work/veyra/veyra/src-tauri/target/release/bundle/rpm/VEYRA-0.2.0-1.x86_64.rpm)
+        Info Patching /home/runner/work/veyra/veyra/src-tauri/target/release/veyra with bundle type information: appimage
+ Downloading https://github.com/tauri-apps/binary-releases/releases/download/apprun-old/AppRun-x86_64
+ Downloading https://github.com/tauri-apps/binary-releases/releases/download/linuxdeploy-07333c6/linuxdeploy-x86_64.AppImage
+ Downloading https://github.com/linuxdeploy/linuxdeploy-plugin-appimage/releases/download/continuous/linuxdeploy-plugin-appimage-x86_64.AppImage
+    Bundling VEYRA_0.2.0_amd64.AppImage (/home/runner/work/veyra/veyra/src-tauri/target/release/bundle/appimage/VEYRA_0.2.0_amd64.AppImage)
+        Info Patching /home/runner/work/veyra/veyra/src-tauri/target/release/veyra with bundle type information: pacman
+    Bundling VEYRA_0.2.0_x86_64.tar.gz (/home/runner/work/veyra/veyra/src-tauri/target/release/bundle/pacman/VEYRA_0.2.0_x86_64.tar.gz)
+        Info The PKGBUILD refers to the local archive. To publish it to the AUR, upload the archive and set `bundle > linux > pacman > source` to its download URL.
+    Finished 4 bundles at:
+        /home/runner/work/veyra/veyra/src-tauri/target/release/bundle/deb/VEYRA_0.2.0_amd64.deb (7.23 MiB)
+        /home/runner/work/veyra/veyra/src-tauri/target/release/bundle/rpm/VEYRA-0.2.0-1.x86_64.rpm (7.24 MiB)
+        /home/runner/work/veyra/veyra/src-tauri/target/release/bundle/appimage/VEYRA_0.2.0_amd64.AppImage (81.82 MiB)
+        /home/runner/work/veyra/veyra/src-tauri/target/release/bundle/pacman/VEYRA_0.2.0_x86_64.tar.gz (7.23 MiB)
+        /home/runner/work/veyra/veyra/src-tauri/target/release/bundle/pacman/PKGBUILD (626 B)
+        /home/runner/work/veyra/veyra/src-tauri/target/release/bundle/pacman/.SRCINFO (449 B)
+
