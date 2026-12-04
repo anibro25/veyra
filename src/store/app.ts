@@ -126,13 +126,18 @@ function showToast(message: string, tone: Toast["tone"], action?: Toast["action"
 /** Hint shown while the user picks a spot for a placement; it disappears as soon as the place tool ends. */
 export function placeHint(message: string) {
   const id = showToast(message, "info");
-  const unsub = useApp.subscribe((s) => {
-    if (s.tool !== "place") {
-      dismissToast(id);
-      unsub();
-    }
+  let done = false;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    unsub();
+  };
+  const unsub = useApp.subscribe((s, prev) => {
+    if (done || s.tool === prev.tool || s.tool === "place") return;
+    finish();
+    dismissToast(id);
   });
-  window.setTimeout(unsub, 4000);
+  window.setTimeout(finish, 4000);
 }
 
 export function dismissToast(id: number) {
