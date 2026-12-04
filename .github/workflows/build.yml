@@ -34,6 +34,17 @@ jobs:
           cd /tmp/log && git init -q -b ci-log-frontend && git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Log ${{ github.sha }}"
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" ci-log-frontend
+      - name: Development build for debugging
+        if: github.ref == 'refs/heads/main'
+        run: NODE_ENV=development npx vite build --mode development --minify false --outDir dist-dev
+      - name: Publish development build
+        if: github.ref == 'refs/heads/main'
+        working-directory: dist-dev
+        run: |
+          git init -q -b preview-dev
+          git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Dev build ${{ github.sha }}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" preview-dev
       - name: Publish preview build
         if: github.ref == 'refs/heads/main'
         working-directory: dist
