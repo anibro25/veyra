@@ -338,7 +338,7 @@ export function PdfReader({ tab, visible, focused }: { tab: Tab; visible: boolea
       if (cancelled) return;
       docRef.current = pdf;
       // Form edits mark the document as changed.
-      pdf.annotationStorage.onSetModified = () => setDirty(path, true);
+      (pdf.annotationStorage as unknown as { onSetModified: (() => void) | null }).onSetModified = () => setDirty(path, true);
       setDoc(pdf);
       setStatus({ kind: "ready" });
     })();
@@ -993,7 +993,7 @@ export function PdfReader({ tab, visible, focused }: { tab: Tab; visible: boolea
           const d = await pdfjs.getDocument({ data: p.slice() }).promise;
           counts.push(d.numPages);
           added += d.numPages;
-          await d.destroy();
+          await d.loadingTask.destroy();
         }
         const map: PageMap = new Map();
         for (let i = 1; i <= count; i++) map.set(i, [{ page: i <= after ? i : i + added, rotate: 0 }]);

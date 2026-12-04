@@ -135,7 +135,7 @@ export async function normalizeImage(bytes: Uint8Array, name: string): Promise<{
   const lower = name.toLowerCase();
   if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return { data: bytes, kind: "jpg" };
   if (lower.endsWith(".png")) return { data: bytes, kind: "png" };
-  const blob = new Blob([bytes]);
+  const blob = new Blob([new Uint8Array(bytes)]);
   const bitmap = await createImageBitmap(blob).catch(() => {
     throw new Error(`“${name}” is not an image VEYRA can read (TIFF and HEIC are not supported yet).`);
   });
