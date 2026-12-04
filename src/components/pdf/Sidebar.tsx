@@ -123,7 +123,7 @@ export function SidebarHost({
                 </IconButton>
               )}
             </div>
-            {!collapsed && <div className="min-h-0 flex-1">{def.node}</div>}
+            {!collapsed && <div className="min-h-0 flex-1 overflow-y-auto">{def.node}</div>}
           </section>
         );
       })}

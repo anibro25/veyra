@@ -25,11 +25,9 @@ export function Bookmarks({
         </Button>
       </div>
       {bookmarks.length === 0 ? (
-        <div className="flex flex-col items-center px-6 py-8 text-center">
-          <Bookmark size={22} className="text-subtle" />
-          <p className="mt-3 text-[12.5px] leading-relaxed text-muted">
-            No bookmarks yet. Press <span className="font-medium text-text">Ctrl+B</span> to bookmark the page you are
-            reading.
+        <div className="flex flex-col items-center px-5 py-3 text-center">
+          <p className="text-[12px] leading-relaxed text-muted">
+            No bookmarks yet — press <span className="font-medium text-text">Ctrl+B</span>.
           </p>
         </div>
       ) : (

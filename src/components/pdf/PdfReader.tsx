@@ -771,8 +771,8 @@ export function PdfReader({ tab, visible, focused }: { tab: Tab; visible: boolea
   const modeRef = useRef(mode);
   modeRef.current = mode;
   const setMode = useCallback((m: ReaderMode) => {
-    setModeState((cur) => (cur === m && m !== "read" ? "read" : m));
-    setTool("select");
+    if (m !== modeRef.current) setTool("select");
+    setModeState(m);
     setSnip(null);
     setPlacement(null);
     if (m === "fill") backend.listSignatures().then(setSignatures).catch(() => undefined);
@@ -1462,7 +1462,7 @@ export function PdfReader({ tab, visible, focused }: { tab: Tab; visible: boolea
         <>
           <MainToolbar
             mode={mode}
-            onMode={setMode}
+            onMode={(m) => setMode(m === mode && m !== "read" ? "read" : m)}
             page={page}
             pagesCount={pagesCount}
             pageInput={pageInput}

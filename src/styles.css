@@ -363,3 +363,10 @@ html.wall-behind-pages .veyra-canvas {
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 55%, transparent);
   z-index: 50;
 }
+
+/* PDF text must stay selectable even though the app chrome is not. */
+.pdfViewer .textLayer,
+.pdfViewer .textLayer * {
+  user-select: text;
+  -webkit-user-select: text;
+}

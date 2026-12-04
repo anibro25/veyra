@@ -83,7 +83,7 @@ export const DEFAULT_SETTINGS: Settings = {
   wallpaper: "",
   wallpaperBlur: 0,
   wallpaperDim: 0.25,
-  glass: 0.55,
+  glass: 0.65,
   wallpaperBehindPages: true,
   defaultZoom: "auto",
   defaultLayout: "continuous",
