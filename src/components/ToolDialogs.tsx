@@ -228,8 +228,9 @@ export function SignatureDialog({ onClose, onCreated }: { onClose: () => void; o
               setStrokes((s) => [...s]);
             }}
             onPointerUp={() => {
-              if (current.current) setStrokes((s) => [...s, current.current!]);
+              const done = current.current;
               current.current = null;
+              if (done) setStrokes((s) => [...s, done]);
             }}
           />
         )}
