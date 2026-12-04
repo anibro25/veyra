@@ -52,6 +52,7 @@ import {
   focusPane,
   isDirty,
   openPaths,
+  placeHint,
   promptDialog,
   refreshRecents,
   retargetTabs,
@@ -1094,7 +1095,7 @@ export function PdfReader({ tab, visible, focused }: { tab: Tab; visible: boolea
     const h = img.naturalWidth ? (w * img.naturalHeight) / img.naturalWidth : 50;
     setPlacement({ kind: "image", src: s.data, w, h, signature: true, label: s.name });
     setTool("place");
-    toast("Click where the signature should go", "info");
+    placeHint("Click where the signature should go");
   };
   const placeStamp = async (kind: "check" | "cross" | "dot" | "date") => {
     if (kind === "date") {
@@ -1111,7 +1112,7 @@ export function PdfReader({ tab, visible, focused }: { tab: Tab; visible: boolea
     const fs = styleFor("text").width;
     setPlacement({ kind: "text", text, w: Math.min(300, text.length * fs * 0.58 + 10), h: fs * 1.5 + 4, fontSize: fs, label: text });
     setTool("place");
-    toast("Click where the text should go", "info");
+    placeHint("Click where the text should go");
   };
 
   // ------------------------------------------------------------ protect

@@ -116,6 +116,19 @@ export function toast(message: string, tone: Toast["tone"] = "info", action?: To
   const id = ++toastCounter;
   set((s) => ({ toasts: [...s.toasts.slice(-3), { id, message, tone, action }] }));
   window.setTimeout(() => dismissToast(id), tone === "error" ? 7000 : action ? 6000 : 3500);
+  return id;
+}
+
+/** Hint shown while the user picks a spot for a placement; it disappears as soon as the place tool ends. */
+export function placeHint(message: string) {
+  const id = toast(message, "info");
+  const unsub = useApp.subscribe((s) => {
+    if (s.tool !== "place") {
+      dismissToast(id);
+      unsub();
+    }
+  });
+  window.setTimeout(unsub, 4000);
 }
 
 export function dismissToast(id: number) {

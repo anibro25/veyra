@@ -22,7 +22,7 @@ import {
   Waves,
   X,
 } from "lucide-react";
-import { toast, useApp } from "../../store/app";
+import { placeHint, toast, useApp } from "../../store/app";
 import { backend, errorMessage } from "../../lib/backend";
 import {
   bbox,
@@ -555,7 +555,7 @@ export function SnipBar() {
             ctx.setPlacement({ kind: "image", src, w: snip.rect.w, h: snip.rect.h, label: "Captured area" });
             useApp.setState({ tool: "place" });
             setSnip(null);
-            toast("Click where the capture should go", "info");
+            placeHint("Click where the capture should go");
           })
         }
       >
