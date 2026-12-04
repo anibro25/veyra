@@ -33,6 +33,7 @@ function PaletteDialog() {
   const [index, setIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const lastPointer = useRef<{ x: number; y: number } | null>(null);
   const ctx = useMemo(() => commandContext(), []);
   const close = () => useApp.setState({ paletteOpen: false });
 
@@ -167,7 +168,14 @@ function PaletteDialog() {
                   role="option"
                   aria-selected={i === index}
                   data-index={i}
-                  onMouseMove={() => setIndex(i)}
+                  onMouseMove={(e) => {
+                    // Chrome sends synthetic mouse moves when the list scrolls under a resting
+                    // pointer; only real pointer movement should change the highlighted row.
+                    const p = lastPointer.current;
+                    lastPointer.current = { x: e.clientX, y: e.clientY };
+                    if (!p || (p.x === e.clientX && p.y === e.clientY)) return;
+                    if (i !== index) setIndex(i);
+                  }}
                   onClick={() => run(c)}
                   className={cx("flex h-9 w-full items-center gap-3 rounded-md px-2.5 text-left text-[13px]", i === index ? "bg-accent/15 text-text" : "text-text")}
                 >
