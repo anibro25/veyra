@@ -1,10 +1,10 @@
-import { Copy, FolderSearch, Lock, ShieldAlert, X } from "lucide-react";
+import { Copy, FolderSearch, Lock, ShieldAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import type { DocInfo } from "../../lib/pdf";
 import type { FileInfo } from "../../lib/backend";
 import { baseName, formatBytes, formatDateTime } from "../../lib/format";
 import { copyText, revealInExplorer } from "../../lib/actions";
-import { Button, IconButton } from "../ui/controls";
+import { Button } from "../ui/controls";
 
 export function InfoPanel({
   path,
@@ -12,25 +12,18 @@ export function InfoPanel({
   file,
   pagesCount,
   currentPage,
-  onClose,
+  formFields = 0,
 }: {
   path: string;
   info: DocInfo | null;
   file: FileInfo | null;
   pagesCount: number;
   currentPage: number;
-  onClose: () => void;
+  formFields?: number;
 }) {
   const progress = pagesCount ? Math.round((currentPage / pagesCount) * 100) : 0;
   return (
-    <aside className="flex h-full w-[300px] shrink-0 flex-col border-l border-border bg-surface" aria-label="Document information">
-      <div className="flex h-10 shrink-0 items-center justify-between border-b border-border pl-4 pr-1.5">
-        <h2 className="text-[12.5px] font-semibold">Document information</h2>
-        <IconButton label="Close panel" size="sm" onClick={onClose}>
-          <X size={15} />
-        </IconButton>
-      </div>
-      <div className="flex-1 overflow-y-auto px-4 py-4 text-[12.5px]" data-selectable>
+    <div className="h-full overflow-y-auto px-4 py-4 text-[12.5px]" data-selectable>
         <Group title="Reading">
           <Row label="Page">
             {currentPage} of {pagesCount}
@@ -71,6 +64,7 @@ export function InfoPanel({
           <Row label="PDF producer">{info?.producer ?? "—"}</Row>
           <Row label="PDF version">{info?.version ?? "—"}</Row>
           <Row label="Fast web view">{info ? (info.linearized ? "Yes" : "No") : "—"}</Row>
+          <Row label="Form fields">{formFields ? `${formFields} fillable` : "None"}</Row>
         </Group>
 
         <Group title="Security">
@@ -90,8 +84,7 @@ export function InfoPanel({
             </div>
           )}
         </Group>
-      </div>
-    </aside>
+    </div>
   );
 }
 

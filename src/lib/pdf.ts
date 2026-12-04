@@ -22,10 +22,11 @@ export class PasswordRequired extends Error {
 }
 
 /** Loads a PDF from disk. Throws PasswordRequired when a (correct) password is needed. */
-export async function loadPdf(path: string, password?: string): Promise<PDFDocumentProxy> {
-  const buffer = await backend.readFile(path);
+export async function loadPdf(path: string, password?: string, bytes?: Uint8Array | null): Promise<PDFDocumentProxy> {
+  // PDF.js takes ownership of the buffer, so in-memory copies are passed as a clone.
+  const data = bytes ? bytes.slice() : new Uint8Array(await backend.readFile(path));
   const task = pdfjs.getDocument({
-    data: new Uint8Array(buffer),
+    data,
     password,
     cMapUrl: assetUrl("cmaps"),
     cMapPacked: true,
@@ -196,4 +197,42 @@ function paperName(w: number, h: number): string {
   if (near(216, 279)) return " (Letter)";
   if (near(216, 356)) return " (Legal)";
   return "";
+}
+
+/** Page size in points as normally displayed (with the page's own rotation). */
+export async function basePageSize(doc: PDFDocumentProxy, pageNumber: number): Promise<{ w: number; h: number }> {
+  const page = await doc.getPage(pageNumber);
+  const vp = page.getViewport({ scale: 1 });
+  return { w: vp.width, h: vp.height };
+}
+
+/**
+ * Renders part of a page (rect in page points) to a canvas at `scale` device pixels per point.
+ * Form field values are included.
+ */
+export async function renderRegion(
+  doc: PDFDocumentProxy,
+  pageNumber: number,
+  rect: { x: number; y: number; w: number; h: number } | null,
+  scale: number,
+  background = "#ffffff",
+): Promise<HTMLCanvasElement> {
+  const page = await doc.getPage(pageNumber);
+  const viewport = page.getViewport({ scale });
+  const r = rect ?? { x: 0, y: 0, w: viewport.width / scale, h: viewport.height / scale };
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(r.w * scale));
+  canvas.height = Math.max(1, Math.round(r.h * scale));
+  const ctx = canvas.getContext("2d", { alpha: false });
+  if (ctx) {
+    ctx.fillStyle = background;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+  await page.render({
+    canvas,
+    viewport,
+    transform: [1, 0, 0, 1, -r.x * scale, -r.y * scale],
+    annotationMode: pdfjs.AnnotationMode.ENABLE_STORAGE,
+  }).promise;
+  return canvas;
 }

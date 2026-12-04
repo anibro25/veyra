@@ -1,6 +1,6 @@
 // Typed wrappers around the Rust commands. Every call stays on this computer.
 import { invoke } from "@tauri-apps/api/core";
-import type { BookmarkRow, DocumentRow } from "./types";
+import type { Backlink, BookmarkRow, CanvasMeta, DocumentRow, SignatureRow } from "./types";
 
 export interface FileInfo {
   exists: boolean;
@@ -41,6 +41,36 @@ export const backend = {
     invoke<BookmarkRow>("add_bookmark", { path, page, label }),
   renameBookmark: (id: number, label: string) => invoke<void>("rename_bookmark", { id, label }),
   deleteBookmark: (id: number) => invoke<void>("delete_bookmark", { id }),
+  moveBookmark: (id: number, page: number) => invoke<void>("move_bookmark", { id, page }),
+
+  listAnnotations: (path: string) => invoke<string[]>("list_annotations", { path }),
+  saveAnnotations: (
+    path: string,
+    upserts: Array<{ id: string; page: number; kind: string; data: string }>,
+    deletes: string[],
+  ) => invoke<void>("save_annotations", { path, upserts, deletes }),
+  copyDocumentLayer: (from: string, to: string) => invoke<void>("copy_document_layer", { from, to }),
+  findBacklinks: (needle: string) => invoke<Backlink[]>("find_backlinks", { needle }),
+
+  listCanvases: () => invoke<CanvasMeta[]>("list_canvases"),
+  getCanvas: (id: string) => invoke<string | null>("get_canvas", { id }),
+  saveCanvas: (id: string, name: string, data: string) => invoke<void>("save_canvas", { id, name, data }),
+  deleteCanvas: (id: string) => invoke<void>("delete_canvas", { id }),
+
+  listSignatures: () => invoke<SignatureRow[]>("list_signatures"),
+  addSignature: (id: string, name: string, data: string) => invoke<void>("add_signature", { id, name, data }),
+  deleteSignature: (id: string) => invoke<void>("delete_signature", { id }),
+
+  /** Writes bytes atomically. Returns the backup path when one was made. */
+  writeFile: (path: string, bytes: Uint8Array, backup = false) =>
+    invoke<string | null>("write_file", bytes, {
+      headers: { "x-path": encodeURIComponent(path), "x-backup": backup ? "1" : "0" },
+    }),
+  importWallpaper: (path: string) => invoke<string>("import_wallpaper", { path }),
+  platform: () => invoke<string>("platform"),
+  backupsDir: () => invoke<string>("backups_dir"),
+  linkProtocolStatus: () => invoke<boolean>("link_protocol_status"),
+  setLinkProtocol: (enable: boolean) => invoke<void>("set_link_protocol", { enable }),
 
   saveSession: (state: string) => invoke<void>("save_session", { state }),
   loadSession: () => invoke<string | null>("load_session"),

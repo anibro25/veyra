@@ -1,5 +1,7 @@
 mod commands;
 mod db;
+mod files;
+mod workspace;
 #[cfg(windows)]
 mod win;
 
@@ -9,11 +11,12 @@ use tauri::{Emitter, Manager};
 /// Document paths passed on the command line when VEYRA was started.
 pub struct LaunchFiles(pub Mutex<Vec<String>>);
 
+/// Command-line arguments that are documents to open or veyra:// links.
 fn document_args(args: &[String]) -> Vec<String> {
     args.iter()
         .skip(1)
         .filter(|a| !a.starts_with('-'))
-        .filter(|a| std::path::Path::new(a).is_file())
+        .filter(|a| a.starts_with("veyra://") || std::path::Path::new(a).is_file())
         .cloned()
         .collect()
 }
@@ -66,6 +69,24 @@ pub fn run() {
             commands::add_bookmark,
             commands::rename_bookmark,
             commands::delete_bookmark,
+            commands::move_bookmark,
+            commands::link_protocol_status,
+            commands::set_link_protocol,
+            workspace::list_annotations,
+            workspace::save_annotations,
+            workspace::copy_document_layer,
+            workspace::find_backlinks,
+            workspace::list_canvases,
+            workspace::get_canvas,
+            workspace::save_canvas,
+            workspace::delete_canvas,
+            workspace::list_signatures,
+            workspace::add_signature,
+            workspace::delete_signature,
+            files::write_file,
+            files::import_wallpaper,
+            files::platform,
+            files::backups_dir,
             commands::save_session,
             commands::load_session,
             commands::backup_database,

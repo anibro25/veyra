@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   EventBus,
   FindState,
@@ -9,55 +9,127 @@ import {
   SpreadMode,
 } from "pdfjs-dist/legacy/web/pdf_viewer.mjs";
 import {
-  ArrowLeft,
-  ArrowRight,
   Bookmark,
-  BookmarkPlus,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Columns2,
-  Ellipsis,
-  Expand,
+  Copy,
+  CopyPlus,
+  FileDown,
+  FilePlus2,
   FileWarning,
-  Focus,
-  FolderSearch,
   Info,
-  ListTree,
+  LayoutGrid,
   LayoutPanelLeft,
-  Minus,
-  PanelLeft,
-  Plus,
-  Presentation,
+  Link2,
+  ListTree,
+  PenTool,
   RotateCcw,
   RotateCw,
-  Search,
+  Send,
+  Trash2,
   X,
 } from "lucide-react";
+import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { backend, errorMessage, type FileInfo } from "../../lib/backend";
-import { loadPdf, PasswordRequired, pdfjs, readDocInfo, renderCoverDataUrl, type DocInfo, type PDFDocumentProxy } from "../../lib/pdf";
-import { readerRegistry, type ReaderApi } from "../../lib/readers";
+import {
+  loadPdf,
+  PasswordRequired,
+  pdfjs,
+  readDocInfo,
+  renderCoverDataUrl,
+  renderRegion,
+  type DocInfo,
+  type PDFDocumentProxy,
+} from "../../lib/pdf";
+import { readerRegistry, type ReaderApi, type ReaderMode } from "../../lib/readers";
 import { openExternalLink, revealInExplorer, setFullscreen, toggleFullscreen } from "../../lib/actions";
-import type { BookmarkRow, DocTab, LayoutMode, PageTone, ViewState } from "../../lib/types";
+import { buildLink, formatLink, type LinkTarget, type Rect } from "../../lib/links";
+import { baseName, dirName, stripExtension } from "../../lib/format";
+import type { BookmarkRow, LayoutMode, PageTone, SectionId, SignatureRow, Tab, ViewState } from "../../lib/types";
 import {
   closeTab,
   confirmDialog,
+  focusPane,
+  isDirty,
+  openPaths,
   promptDialog,
   refreshRecents,
+  retargetTabs,
+  setDirty,
   setTabTitle,
   setTabView,
+  setTool,
+  takePendingReveal,
   toast,
   updateSetting,
   useApp,
 } from "../../store/app";
-import { Divider, IconButton, Menu, cx, type MenuEntry } from "../ui/controls";
+import { acquireAnnotations, releaseAnnotations, type AnnotationDoc } from "../../lib/annotations/store";
+import {
+  bbox,
+  describe,
+  isMarkup,
+  newId,
+  rotateOnPage,
+  translate,
+  unionRects,
+  type Annotation,
+  type ImageAnnotation,
+  type MarkupAnnotation,
+  type TextAnnotation,
+} from "../../lib/annotations/model";
+import { exportJson, exportMarkdown, flattenToPdf } from "../../lib/annotations/export";
+import {
+  blobToDataUrl,
+  clipboardImage,
+  clipMatches,
+  getAnnotationClip,
+  setAnnotationClip,
+  writeClipboard,
+  writeClipboardImage,
+} from "../../lib/annotations/clipboard";
+import { annotationsSvg, canvasToBlob, svgToCanvas } from "../../lib/annotations/render";
+import { styleFor } from "../../lib/annotations/tools";
+import { isTypingTarget } from "../../lib/keys";
+import {
+  currentBytes,
+  reloadSession,
+  rememberPassword,
+  resetSession,
+  restoreWorkingBytes,
+  session,
+  setWorkingBytes,
+  subscribeSession,
+} from "../../lib/docs";
+import {
+  applyPagePlan,
+  extractPages,
+  imagesToPdf,
+  insertFromPdf,
+  normalizeImage,
+  removeMetadata,
+  TEMPLATE_LABELS,
+  type PagePlanItem,
+  type Template,
+} from "../../lib/pdfops";
+import { applyRedactions } from "../../lib/redact";
+import { autoFillForm, formFieldCount } from "../../lib/forms";
+import { sendToCanvas } from "../../lib/canvas";
+import { IconButton, MenuPopup, cx, type MenuEntry } from "../ui/controls";
 import { Thumbnails } from "./Thumbnails";
 import { Outline } from "./Outline";
 import { Bookmarks } from "./Bookmarks";
 import { FindBar, type FindOptions, type FindStatus } from "./FindBar";
 import { InfoPanel } from "./InfoPanel";
-
-type SidePanel = "thumbnails" | "outline" | "bookmarks";
+import { ReaderContext, type NoteEditorState, type Placement, type ReaderContextValue, type SnipResult } from "./context";
+import { PageOverlays } from "./Overlays";
+import { AnnotationSelectionBar, NotePopover, SnipBar, TextSelectionBar, annotationsPng, createMarkupFromSelection } from "./FloatingBars";
+import { AnnotationsPanel, SidebarHost, type SectionDef } from "./Sidebar";
+import { AnnotateBar, ConvertBar, FillBar, MainToolbar, ProtectBar, stampImage } from "./ReaderToolbar";
+import { OrganizeView, type PageOps } from "./Organize";
+import { SignatureDialog, IMAGE_EXTS, Modal } from "../ToolDialogs";
+import { Button, Segmented } from "../ui/controls";
+import { pageGeometry } from "./geometry";
 
 interface Location {
   pageNumber: number;
@@ -67,21 +139,14 @@ interface Location {
   rotation: number;
 }
 
-const LAYOUTS: Array<{ id: LayoutMode; label: string }> = [
-  { id: "continuous", label: "Continuous scrolling" },
-  { id: "single", label: "Single page" },
-  { id: "spread", label: "Two pages" },
-  { id: "cover", label: "Two pages with cover" },
-  { id: "horizontal", label: "Horizontal scrolling" },
-];
+interface PageEditStep {
+  bytes: Uint8Array | null;
+  anns: Annotation[];
+  bookmarks: BookmarkRow[];
+  dirty: boolean;
+}
 
-const ZOOM_PRESETS: Array<{ value: string; label: string }> = [
-  { value: "auto", label: "Automatic" },
-  { value: "page-width", label: "Fit width" },
-  { value: "page-fit", label: "Fit page" },
-  { value: "page-actual", label: "Actual size" },
-];
-const ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
+type PageMap = Map<number, Array<{ page: number; rotate: number }>>;
 
 function applyLayout(viewer: PDFViewer, layout: LayoutMode) {
   const modes: Record<LayoutMode, [number, number]> = {
@@ -97,52 +162,68 @@ function applyLayout(viewer: PDFViewer, layout: LayoutMode) {
   viewer.spreadMode = spread;
 }
 
-function isTyping(target: EventTarget | null) {
-  const el = target as HTMLElement | null;
-  return !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable);
-}
+const confirmedSaves = new Set<string>();
 
-export function PdfReader({ tab, active }: { tab: DocTab; active: boolean }) {
+export function PdfReader({ tab, visible, focused }: { tab: Tab; visible: boolean; focused: boolean }) {
   const settings = useApp((s) => s.settings);
-  const presentation = useApp((s) => s.presentation && active);
-  const focusMode = useApp((s) => s.focusMode && active);
-  const modalOpen = useApp((s) => s.paletteOpen || s.settingsOpen || s.dialog !== null);
+  const presentation = useApp((s) => s.presentation && focused);
+  const focusMode = useApp((s) => s.focusMode && focused);
+  const modalOpen = useApp((s) => s.paletteOpen || s.settingsOpen || s.dialog !== null || s.toolDialog !== null);
+  const dirty = useApp((s) => s.dirty.includes(tab.path));
+  const path = tab.path;
 
-  const [status, setStatus] = useState<{ kind: "loading" } | { kind: "ready" } | { kind: "error"; message: string }>({
-    kind: "loading",
-  });
+  const sessionVersion = useSyncExternalStore(
+    useCallback((fn: () => void) => subscribeSession(path, fn), [path]),
+    () => session(path).version,
+  );
+
+  const [status, setStatus] = useState<{ kind: "loading" } | { kind: "ready" } | { kind: "error"; message: string }>({ kind: "loading" });
   const [reloadKey, setReloadKey] = useState(0);
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [docInfo, setDocInfo] = useState<DocInfo | null>(null);
   const [fileInfo, setFileInfo] = useState<FileInfo | null>(null);
+  const [formFields, setFormFields] = useState(0);
   const [page, setPage] = useState(1);
   const [pagesCount, setPagesCount] = useState(0);
   const [scale, setScale] = useState(1);
   const [preset, setPreset] = useState<string | null>(null);
   const [layout, setLayoutState] = useState<LayoutMode>(settings.defaultLayout);
   const [rotation, setRotation] = useState(0);
-  const [sidebarOpen, setSidebarOpen] = useState(settings.showSidebar);
-  const [panel, setPanel] = useState<SidePanel>("thumbnails");
-  const [infoOpen, setInfoOpen] = useState(false);
+  const [leftOpen, setLeftOpen] = useState(settings.showSidebar);
+  const [rightOpen, setRightOpen] = useState(false);
+  const [mode, setModeState] = useState<ReaderMode>("read");
   const [bookmarks, setBookmarks] = useState<BookmarkRow[]>([]);
   const [findOpen, setFindOpen] = useState(false);
   const [findFocus, setFindFocus] = useState(0);
-  const [findOptions, setFindOptions] = useState<FindOptions>({
-    query: "",
-    caseSensitive: false,
-    entireWord: false,
-    highlightAll: true,
-  });
+  const [findOptions, setFindOptions] = useState<FindOptions>({ query: "", caseSensitive: false, entireWord: false, highlightAll: true });
   const [findStatus, setFindStatus] = useState<FindStatus>({ current: 0, total: 0, pending: false, notFound: false, wrapped: null });
   const [historyDepth, setHistoryDepth] = useState({ back: 0, forward: 0 });
   const [pageInput, setPageInput] = useState("1");
+  const [selection, setSelection] = useState<string[]>([]);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [noteEditor, setNoteEditor] = useState<NoteEditorState | null>(null);
+  const [snip, setSnip] = useState<SnipResult | null>(null);
+  const [flash, setFlash] = useState<{ page: number; rect: Rect; key: number } | null>(null);
+  const [placement, setPlacement] = useState<Placement | null>(null);
+  const [selectionVersion, setSelectionVersion] = useState(0);
+  const [selectedPages, setSelectedPages] = useState<number[]>([]);
+  const [pageMenu, setPageMenu] = useState<{ page: number; x: number; y: number } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [signatures, setSignatures] = useState<SignatureRow[]>([]);
+  const [sigDialog, setSigDialog] = useState(false);
+  const [imagesDialog, setImagesDialog] = useState(false);
+  const [ann, setAnn] = useState<AnnotationDoc | null>(null);
+  const [ready, setReady] = useState<{ viewer: PDFViewer; link: PDFLinkService; bus: EventBus } | null>(null);
+  const [editSteps, setEditSteps] = useState<PageEditStep[]>([]);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const viewerElRef = useRef<HTMLDivElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
   const pageInputRef = useRef<HTMLInputElement>(null);
   const viewerRef = useRef<PDFViewer | null>(null);
   const linkRef = useRef<PDFLinkService | null>(null);
   const busRef = useRef<EventBus | null>(null);
+  const docRef = useRef<PDFDocumentProxy | null>(null);
   const initialView = useRef<ViewState | null>(tab.view ?? null);
   const locationRef = useRef<Location | null>(null);
   const layoutRef = useRef(layout);
@@ -152,33 +233,57 @@ export function PdfReader({ tab, active }: { tab: DocTab; active: boolean }) {
   const history = useRef<{ back: string[]; forward: string[] }>({ back: [], forward: [] });
   const beforePresentation = useRef<{ layout: LayoutMode; scale: string } | null>(null);
   const settingsRef = useRef(settings);
+  const firstLoad = useRef(true);
+  const passwordRef = useRef<string | undefined>(undefined);
+  const pointer = useRef<{ page: number; x: number; y: number } | null>(null);
+  const selectionRef = useRef(selection);
   settingsRef.current = settings;
   layoutRef.current = layout;
   pageRef.current = page;
+  selectionRef.current = selection;
 
-  const path = tab.path;
+  // ------------------------------------------------------------ annotation layer
+  useEffect(() => {
+    const doc = acquireAnnotations(path);
+    setAnn(doc);
+    return () => {
+      releaseAnnotations(path);
+      setAnn(null);
+    };
+  }, [path]);
+  const annSnapshot = useSyncExternalStore(
+    useCallback((fn: () => void) => (ann ? ann.subscribe(fn) : () => undefined), [ann]),
+    () => (ann ? ann.getSnapshot() : null),
+  );
+  useEffect(() => {
+    // Drop selections of annotations that no longer exist.
+    if (!ann) return;
+    setSelection((sel) => {
+      const next = sel.filter((id) => ann.get(id));
+      return next.length === sel.length ? sel : next;
+    });
+  }, [annSnapshot, ann]);
 
   // ------------------------------------------------------------ load document
   useEffect(() => {
     let cancelled = false;
     let loaded: PDFDocumentProxy | null = null;
+    if (!firstLoad.current && viewStateRef.current) initialView.current = viewStateRef.current;
     setStatus({ kind: "loading" });
     setDoc(null);
 
     (async () => {
-      let password: string | undefined;
+      let password = passwordRef.current ?? session(path).password;
       for (;;) {
         try {
-          loaded = await loadPdf(path, password);
+          loaded = await loadPdf(path, password, session(path).bytes);
           break;
         } catch (e) {
           if (cancelled) return;
           if (e instanceof PasswordRequired) {
             const entered = await promptDialog({
               title: e.incorrect ? "Incorrect password" : "Password required",
-              message: e.incorrect
-                ? "That password did not work. Try again."
-                : `“${tab.title}” is protected. Enter its password to open it.`,
+              message: e.incorrect ? "That password did not work. Try again." : `“${tab.title}” is protected. Enter its password to open it.`,
               inputType: "password",
               confirmLabel: "Open",
             });
@@ -198,35 +303,42 @@ export function PdfReader({ tab, active }: { tab: DocTab; active: boolean }) {
         loaded.loadingTask.destroy();
         return;
       }
+      passwordRef.current = password;
+      rememberPassword(path, password);
       const pdf: PDFDocumentProxy = loaded;
       const info = await readDocInfo(pdf);
       if (cancelled) return;
       setDocInfo(info);
+      formFieldCount(pdf).then((n) => !cancelled && setFormFields(n));
       backend.fileInfo(path).then((f) => !cancelled && setFileInfo(f)).catch(() => undefined);
-      if (info.title) setTabTitle(tab.id, info.title);
 
-      try {
-        const row = await backend.recordOpen(path, "pdf", info.title, pdf.numPages);
-        if (!initialView.current && row.viewState && settingsRef.current.restorePosition) {
-          try {
-            initialView.current = JSON.parse(row.viewState) as ViewState;
-          } catch {
-            initialView.current = null;
+      if (firstLoad.current) {
+        firstLoad.current = false;
+        if (info.title) setTabTitle(tab.id, info.title);
+        try {
+          const row = await backend.recordOpen(path, "pdf", info.title, pdf.numPages);
+          if (!initialView.current && row.viewState && settingsRef.current.restorePosition) {
+            try {
+              initialView.current = JSON.parse(row.viewState) as ViewState;
+            } catch {
+              initialView.current = null;
+            }
           }
+          backend.listBookmarks(path).then((b) => !cancelled && setBookmarks(b)).catch(() => undefined);
+          if (settingsRef.current.thumbnails && !row.thumbnail) {
+            renderCoverDataUrl(pdf)
+              .then((url) => backend.setThumbnail(path, url))
+              .then(() => refreshRecents())
+              .catch(() => undefined);
+          } else refreshRecents();
+        } catch (e) {
+          toast(`Reading position will not be saved: ${errorMessage(e)}`, "error");
         }
-        backend.listBookmarks(path).then((b) => !cancelled && setBookmarks(b)).catch(() => undefined);
-        if (settingsRef.current.thumbnails && !row.thumbnail) {
-          renderCoverDataUrl(pdf)
-            .then((url) => backend.setThumbnail(path, url))
-            .then(() => refreshRecents())
-            .catch(() => undefined);
-        } else {
-          refreshRecents();
-        }
-      } catch (e) {
-        toast(`Reading position will not be saved: ${errorMessage(e)}`, "error");
       }
       if (cancelled) return;
+      docRef.current = pdf;
+      // Form edits mark the document as changed.
+      pdf.annotationStorage.onSetModified = () => setDirty(path, true);
       setDoc(pdf);
       setStatus({ kind: "ready" });
     })();
@@ -236,7 +348,7 @@ export function PdfReader({ tab, active }: { tab: DocTab; active: boolean }) {
       loaded?.loadingTask.destroy();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [path, reloadKey]);
+  }, [path, reloadKey, sessionVersion]);
 
   // ------------------------------------------------------------ persistence
   const flushSave = useCallback(() => {
@@ -298,6 +410,25 @@ export function PdfReader({ tab, active }: { tab: DocTab; active: boolean }) {
     setHistoryDepth({ back: h.back.length, forward: h.forward.length });
   };
 
+  // ------------------------------------------------------------ reveal links
+  const reveal = useCallback(async (t: Omit<LinkTarget, "file">) => {
+    const viewer = viewerRef.current;
+    const pdf = docRef.current;
+    if (!viewer || !pdf) return;
+    const pageNumber = Math.min(Math.max(1, t.page), viewer.pagesCount);
+    pushHistory();
+    if (t.rect) {
+      const vp = (await pdf.getPage(pageNumber)).getViewport({ scale: 1 });
+      const [px, py] = vp.convertToPdfPoint(Math.max(0, t.rect.x - 24), Math.max(0, t.rect.y - 56));
+      viewer.scrollPageIntoView({ pageNumber, destArray: [null, { name: "XYZ" }, px, py, null], allowNegativeOffset: true });
+      setFlash({ page: pageNumber, rect: t.rect, key: Date.now() });
+      window.setTimeout(() => setFlash((f) => (f && Date.now() - f.key >= 2500 ? null : f)), 2700);
+    } else {
+      viewer.currentPageNumber = pageNumber;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // ------------------------------------------------------------ viewer setup
   useEffect(() => {
     const container = containerRef.current;
@@ -314,12 +445,11 @@ export function PdfReader({ tab, active }: { tab: DocTab; active: boolean }) {
       linkService,
       findController,
       removePageBorders: true,
-      annotationMode: pdfjs.AnnotationMode.ENABLE,
+      annotationMode: pdfjs.AnnotationMode.ENABLE_FORMS,
       annotationEditorMode: pdfjs.AnnotationEditorType.DISABLE,
     });
     linkService.setViewer(viewer);
 
-    // Record jumps (links, outline, go-to-page) so Back/Forward work like a browser.
     const goToDestination = linkService.goToDestination.bind(linkService);
     linkService.goToDestination = async (dest) => {
       pushHistory();
@@ -343,6 +473,8 @@ export function PdfReader({ tab, active }: { tab: DocTab; active: boolean }) {
         linkService.setHash(`page=${saved.page}&zoom=${zoom}`);
       }
       setPagesCount(viewer.pagesCount);
+      const pending = takePendingReveal(path);
+      if (pending) requestAnimationFrame(() => void reveal(pending));
       container.focus({ preventScroll: true });
     });
     eventBus.on("pagechanging", (e: { pageNumber: number }) => {
@@ -361,37 +493,30 @@ export function PdfReader({ tab, active }: { tab: DocTab; active: boolean }) {
     eventBus.on("updatefindmatchescount", (e: { matchesCount: { current: number; total: number } }) => {
       setFindStatus((s) => ({ ...s, current: e.matchesCount.current, total: e.matchesCount.total }));
     });
-    eventBus.on(
-      "updatefindcontrolstate",
-      (e: { state: number; previous?: boolean; matchesCount: { current: number; total: number } }) => {
-        setFindStatus({
-          current: e.matchesCount?.current ?? 0,
-          total: e.matchesCount?.total ?? 0,
-          pending: e.state === FindState.PENDING,
-          notFound: e.state === FindState.NOT_FOUND,
-          wrapped: e.state === FindState.WRAPPED ? (e.previous ? "top" : "bottom") : null,
-        });
-      },
-    );
+    eventBus.on("updatefindcontrolstate", (e: { state: number; previous?: boolean; matchesCount: { current: number; total: number } }) => {
+      setFindStatus({
+        current: e.matchesCount?.current ?? 0,
+        total: e.matchesCount?.total ?? 0,
+        pending: e.state === FindState.PENDING,
+        notFound: e.state === FindState.NOT_FOUND,
+        wrapped: e.state === FindState.WRAPPED ? (e.previous ? "top" : "bottom") : null,
+      });
+    });
 
     viewer.setDocument(doc);
     linkService.setDocument(doc, null);
     viewerRef.current = viewer;
     linkRef.current = linkService;
     busRef.current = eventBus;
+    setReady({ viewer, link: linkService, bus: eventBus });
 
-    // Ctrl + wheel / touchpad pinch zoom around the pointer.
     const onWheel = (e: WheelEvent) => {
       if (!e.ctrlKey) return;
       e.preventDefault();
       const origin = [e.clientX, e.clientY];
-      if (e.deltaMode === 0 && Math.abs(e.deltaY) < 50) {
-        viewer.updateScale({ scaleFactor: Math.exp(-e.deltaY / 100), origin, drawingDelay: 400 });
-      } else {
-        viewer.updateScale({ steps: e.deltaY < 0 ? 1 : -1, origin, drawingDelay: 400 });
-      }
+      if (e.deltaMode === 0 && Math.abs(e.deltaY) < 50) viewer.updateScale({ scaleFactor: Math.exp(-e.deltaY / 100), origin, drawingDelay: 400 });
+      else viewer.updateScale({ steps: e.deltaY < 0 ? 1 : -1, origin, drawingDelay: 400 });
     };
-    // External links never open silently.
     const onClick = (e: MouseEvent) => {
       const anchor = (e.target as HTMLElement | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
       if (anchor) {
@@ -403,10 +528,8 @@ export function PdfReader({ tab, active }: { tab: DocTab; active: boolean }) {
         }
         return;
       }
-      // In presentation mode a click advances the slide.
       if (useApp.getState().presentation && e.button === 0 && !window.getSelection()?.toString()) viewer.nextPage();
     };
-    // Keep "fit" zoom levels fitted when the window or sidebars change size.
     let frame = 0;
     const ro = new ResizeObserver(() => {
       cancelAnimationFrame(frame);
@@ -431,12 +554,13 @@ export function PdfReader({ tab, active }: { tab: DocTab; active: boolean }) {
       viewerRef.current = null;
       linkRef.current = null;
       busRef.current = null;
+      setReady(null);
       viewerEl.replaceChildren();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doc]);
 
-  // ------------------------------------------------------------ actions
+  // ------------------------------------------------------------ view actions
   const setLayout = useCallback(
     (next: LayoutMode) => {
       const viewer = viewerRef.current;
@@ -450,12 +574,10 @@ export function PdfReader({ tab, active }: { tab: DocTab; active: boolean }) {
     },
     [scheduleSave],
   );
-
   const setZoom = useCallback((value: string) => {
     const viewer = viewerRef.current;
     if (viewer) viewer.currentScaleValue = value;
   }, []);
-
   const goToPage = useCallback((n: number) => {
     const link = linkRef.current;
     const viewer = viewerRef.current;
@@ -463,7 +585,6 @@ export function PdfReader({ tab, active }: { tab: DocTab; active: boolean }) {
     const target = Math.min(Math.max(1, Math.round(n)), viewer.pagesCount);
     if (target !== viewer.currentPageNumber) link.goToPage(target);
   }, []);
-
   const runFind = useCallback((opts: FindOptions, type: string, findPrevious = false) => {
     busRef.current?.dispatch("find", {
       source: null,
@@ -476,108 +597,597 @@ export function PdfReader({ tab, active }: { tab: DocTab; active: boolean }) {
       matchDiacritics: false,
     });
   }, []);
-
-  const openFind = useCallback(() => {
-    setFindOpen(true);
-    setFindFocus((n) => n + 1);
-    const selected = window.getSelection()?.toString().trim();
-    if (selected && selected.length < 120 && !selected.includes("\n")) {
-      setFindOptions((o) => {
-        const next = { ...o, query: selected };
-        runFind(next, "");
-        return next;
-      });
-    }
-  }, [runFind]);
-
+  const openFind = useCallback(
+    (query?: string) => {
+      setFindOpen(true);
+      setFindFocus((n) => n + 1);
+      const selected = query ?? window.getSelection()?.toString().trim();
+      if (selected && selected.length < 120 && !selected.includes("\n")) {
+        setFindOptions((o) => {
+          const next = { ...o, query: selected };
+          runFind(next, "");
+          return next;
+        });
+      }
+    },
+    [runFind],
+  );
   const closeFind = useCallback(() => {
     setFindOpen(false);
     busRef.current?.dispatch("findbarclose", { source: null });
     containerRef.current?.focus({ preventScroll: true });
   }, []);
+  useEffect(() => {
+    if (!ready) return;
+    const handler = (e: { query: string }) => openFind(e.query);
+    ready.bus.on("veyra:find", handler);
+    return () => ready.bus.off("veyra:find", handler);
+  }, [ready, openFind]);
 
+  const rotateView = useCallback((delta: 90 | -90) => {
+    const viewer = viewerRef.current;
+    if (viewer) viewer.pagesRotation = (viewer.pagesRotation + delta + 360) % 360;
+  }, []);
+
+  // ------------------------------------------------------------ links
+  const linkFor = useCallback((t: Omit<LinkTarget, "file">) => buildLink({ ...t, file: path }), [path]);
+  const copyLink = useCallback(
+    (t: Omit<LinkTarget, "file">) => {
+      const text = formatLink({ ...t, file: path }, settingsRef.current.linkFormat, `${tab.title}, p. ${t.page}`);
+      writeClipboard(text).then(() => toast("Link copied — paste it into notes, Obsidian or a canvas", "success"));
+    },
+    [path, tab.title],
+  );
+
+  // ------------------------------------------------------------ bookmarks
   const addBookmark = useCallback(async () => {
     const pageNumber = viewerRef.current?.currentPageNumber ?? pageRef.current;
-    const label = await promptDialog({
-      title: "Add bookmark",
-      message: `Bookmark page ${pageNumber}.`,
-      defaultValue: `Page ${pageNumber}`,
-      confirmLabel: "Add bookmark",
-    });
+    const label = await promptDialog({ title: "Add bookmark", message: `Bookmark page ${pageNumber}.`, defaultValue: `Page ${pageNumber}`, confirmLabel: "Add bookmark" });
     if (label === null) return;
     try {
       const row = await backend.addBookmark(path, pageNumber, label.trim() || `Page ${pageNumber}`);
-      setBookmarks((b) => [...b, row].sort((a, b2) => a.page - b2.page || a.created - b2.created));
+      setBookmarks((b) => [...b, row].sort((a, c) => a.page - c.page || a.created - c.created));
       toast(`Bookmarked page ${pageNumber}`, "success");
     } catch (e) {
       toast(errorMessage(e), "error");
     }
   }, [path]);
-
   const renameBookmark = async (b: BookmarkRow) => {
     const label = await promptDialog({ title: "Rename bookmark", defaultValue: b.label, confirmLabel: "Rename" });
     if (label === null || !label.trim()) return;
+    await backend.renameBookmark(b.id, label.trim()).catch((e) => toast(errorMessage(e), "error"));
+    setBookmarks((list) => list.map((x) => (x.id === b.id ? { ...x, label: label.trim() } : x)));
+  };
+  const deleteBookmark = async (b: BookmarkRow) => {
+    await backend.deleteBookmark(b.id).catch((e) => toast(errorMessage(e), "error"));
+    setBookmarks((list) => list.filter((x) => x.id !== b.id));
+  };
+
+  // ------------------------------------------------------------ clipboard
+  const copyAnnotations = useCallback(
+    async (anns: Annotation[], cut: boolean) => {
+      if (!anns.length || !ann) return;
+      const first = anns[0];
+      const lines = anns.map((a) => {
+        const link = buildLink({ file: path, page: a.page, rect: bbox(a) });
+        return `${describe(a)} — [${tab.title}, p. ${a.page}](${link})`;
+      });
+      const text = lines.join("\n");
+      setAnnotationClip({ items: anns, text, sourcePath: path, sourcePage: first.page });
+      try {
+        const { blob } = await annotationsPng(anns);
+        await writeClipboard(text, blob);
+      } catch {
+        await writeClipboard(text);
+      }
+      if (cut) {
+        ann.commit({ remove: anns.map((a) => a.id) });
+        setSelection([]);
+      }
+      toast(`${cut ? "Cut" : "Copied"} ${anns.length} item${anns.length === 1 ? "" : "s"}`, "success");
+    },
+    [ann, path, tab.title],
+  );
+
+  /** Where pasted content goes: under the pointer, or the middle of the visible page. */
+  const pasteLocation = (): { page: number; x: number; y: number } => {
+    const viewer = viewerRef.current!;
+    const p = pointer.current;
+    if (p && p.page >= 1 && p.page <= viewer.pagesCount) return p;
+    const current = viewer.currentPageNumber;
+    const g = pageGeometry(viewer, current);
+    const c = containerRef.current!.getBoundingClientRect();
+    if (g) {
+      const [x, y] = g.toBase(c.left + c.width / 2, c.top + c.height / 2);
+      return { page: current, x: Math.min(Math.max(40, x), g.w - 40), y: Math.min(Math.max(40, y), g.h - 40) };
+    }
+    return { page: current, x: 100, y: 100 };
+  };
+
+  useEffect(() => {
+    if (!focused || !ann) return;
+    const onCopy = (e: ClipboardEvent) => {
+      if (isTypingTarget(document.activeElement) || window.getSelection()?.toString()) return;
+      const sel = selectionRef.current.map((id) => ann.get(id)).filter((a): a is Annotation => !!a);
+      if (!sel.length) return;
+      e.preventDefault();
+      void copyAnnotations(sel, e.type === "cut");
+    };
+    const onPaste = async (e: ClipboardEvent) => {
+      if (isTypingTarget(document.activeElement) || !viewerRef.current) return;
+      const text = e.clipboardData?.getData("text/plain") ?? "";
+      const clip = getAnnotationClip();
+      const loc = pasteLocation();
+      const now = Date.now();
+      if (clip && clipMatches(text)) {
+        e.preventDefault();
+        const items = clip.items.filter((a) => !isMarkup(a));
+        if (!items.length) {
+          toast("Highlights stay with their text, so they can't be pasted elsewhere.", "info");
+          return;
+        }
+        const box = unionRects(items.map(bbox));
+        const samePlace = clip.sourcePath === path && clip.sourcePage === loc.page && !pointer.current;
+        const dx = samePlace ? 14 : loc.x - box.x - box.w / 2;
+        const dy = samePlace ? 14 : loc.y - box.y - box.h / 2;
+        const pasted = items.map((a) => ({ ...translate({ ...a, page: loc.page }, dx, dy), id: newId(), created: now, updated: now }));
+        ann.commit({ add: pasted });
+        setSelection(pasted.map((a) => a.id));
+        return;
+      }
+      const file = clipboardImage(e.clipboardData);
+      if (file) {
+        e.preventDefault();
+        const { src, width, height } = await blobToDataUrl(file);
+        const w = Math.min(260, width * 0.75);
+        const h = w * (height / width);
+        const a: ImageAnnotation = { id: newId(), type: "image", page: loc.page, x: loc.x - w / 2, y: loc.y - h / 2, w, h, src, color: "#000000", opacity: 1, created: now, updated: now };
+        ann.commit({ add: [a] });
+        setSelection([a.id]);
+        toast("Image pasted onto the page", "success");
+        return;
+      }
+      const m = modeRef.current;
+      if (text.trim() && (m === "annotate" || m === "fill")) {
+        e.preventDefault();
+        const fs = styleFor("text").width;
+        const a: TextAnnotation = { id: newId(), type: "text", page: loc.page, x: loc.x, y: loc.y, w: 240, h: fs * 1.5 * Math.min(12, text.split("\n").length) + 6, text: text.trim(), fontSize: fs, color: styleFor("text").color, opacity: 1, created: now, updated: now };
+        ann.commit({ add: [a] });
+        setSelection([a.id]);
+      }
+    };
+    document.addEventListener("copy", onCopy);
+    document.addEventListener("cut", onCopy);
+    document.addEventListener("paste", onPaste);
+    return () => {
+      document.removeEventListener("copy", onCopy);
+      document.removeEventListener("cut", onCopy);
+      document.removeEventListener("paste", onPaste);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focused, ann, copyAnnotations, path]);
+
+  // ------------------------------------------------------------ modes
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const setMode = useCallback((m: ReaderMode) => {
+    setModeState((cur) => (cur === m && m !== "read" ? "read" : m));
+    setTool("select");
+    setSnip(null);
+    setPlacement(null);
+    if (m === "fill") backend.listSignatures().then(setSignatures).catch(() => undefined);
+    if (m === "protect" || m === "fill") setLeftOpen((o) => o);
+  }, []);
+
+  // ------------------------------------------------------------ saving
+  const save = useCallback(async (): Promise<boolean> => {
+    const pdf = docRef.current;
+    if (!isDirty(path)) {
+      toast("No unsaved changes. Annotations are saved automatically.", "info");
+      return true;
+    }
+    if (!confirmedSaves.has(path.toLowerCase())) {
+      const ok = await confirmDialog({
+        title: "Save changes to the original file?",
+        message: settingsRef.current.backupOnSave
+          ? "VEYRA keeps a backup of the current version in its backups folder first."
+          : "The current version of the file will be replaced.",
+        detail: path,
+        confirmLabel: "Save",
+      });
+      if (!ok) return false;
+      confirmedSaves.add(path.toLowerCase());
+    }
     try {
-      await backend.renameBookmark(b.id, label.trim());
-      setBookmarks((list) => list.map((x) => (x.id === b.id ? { ...x, label: label.trim() } : x)));
+      setBusy(true);
+      const bytes = await currentBytes(path, pdf);
+      await backend.writeFile(path, bytes, settingsRef.current.backupOnSave);
+      pdf?.annotationStorage.resetModified();
+      session(path).bytes = null;
+      useApp.setState((s) => ({ dirty: s.dirty.filter((p) => p !== path) }));
+      setEditSteps([]);
+      backend.fileInfo(path).then(setFileInfo).catch(() => undefined);
+      toast("Saved", "success");
+      return true;
+    } catch (e) {
+      toast(errorMessage(e), "error");
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }, [path]);
+
+  const saveAs = useCallback(async (): Promise<boolean> => {
+    const pdf = docRef.current;
+    const dest = await saveDialog({
+      title: "Save a copy",
+      defaultPath: `${dirName(path)}${path.includes("\\") ? "\\" : "/"}${stripExtension(baseName(path))} (copy).pdf`,
+      filters: [{ name: "PDF document", extensions: ["pdf"] }],
+    });
+    if (!dest) return false;
+    try {
+      setBusy(true);
+      await ann?.flush();
+      const bytes = await currentBytes(path, pdf);
+      await backend.writeFile(dest, bytes, true);
+      await backend.recordOpen(dest, "pdf", docInfo?.title ?? null, pdf?.numPages ?? null);
+      await backend.copyDocumentLayer(path, dest);
+      resetSession(path);
+      pdf?.annotationStorage.resetModified();
+      setEditSteps([]);
+      firstLoad.current = true;
+      retargetTabs(path, dest);
+      toast(`Saved as “${baseName(dest)}”`, "success");
+      return true;
+    } catch (e) {
+      toast(errorMessage(e), "error");
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }, [path, ann, docInfo]);
+
+  const writeNewFile = async (title: string, suggested: string, bytes: Uint8Array, ext = "pdf") => {
+    const dest = await saveDialog({
+      title,
+      defaultPath: `${dirName(path)}${path.includes("\\") ? "\\" : "/"}${suggested}`,
+      filters: [{ name: ext.toUpperCase(), extensions: [ext] }],
+    });
+    if (!dest) return null;
+    await backend.writeFile(dest, bytes, true);
+    return dest;
+  };
+
+  const stem = stripExtension(baseName(path));
+
+  // ------------------------------------------------------------ page edits
+  const applyEdit = useCallback(
+    async (build: (bytes: Uint8Array) => Promise<Uint8Array>, map: PageMap) => {
+      const pdf = docRef.current;
+      if (!pdf || !ann || busy) return;
+      setBusy(true);
+      try {
+        const before = await currentBytes(path, pdf);
+        const step: PageEditStep = { bytes: session(path).bytes, anns: ann.getSnapshot(), bookmarks, dirty: isDirty(path) };
+        const out = await build(before.slice());
+        const sizes = new Map<number, { w: number; h: number }>();
+        for (const [old, targets] of map) {
+          if (targets.some((t) => t.rotate)) {
+            const vp = (await pdf.getPage(old)).getViewport({ scale: 1 });
+            sizes.set(old, { w: vp.width, h: vp.height });
+          }
+        }
+        const copies: Annotation[] = [];
+        ann.remap((a) => {
+          const targets = map.get(a.page);
+          if (!targets?.length) return null;
+          const convert = (t: { page: number; rotate: number }) => {
+            if (t.page === a.page && !t.rotate) return a;
+            let next: Annotation = { ...a, page: t.page };
+            if (t.rotate) {
+              const size = sizes.get(a.page)!;
+              next = rotateOnPage(next, t.rotate, size.w, size.h);
+            }
+            return next;
+          };
+          targets.slice(1).forEach((t) => copies.push({ ...convert(t), id: newId() }));
+          return convert(targets[0]);
+        });
+        if (copies.length) ann.commit({ add: copies }, false);
+        const nextBookmarks: BookmarkRow[] = [];
+        for (const b of bookmarks) {
+          const t = map.get(b.page);
+          if (!t?.length) await backend.deleteBookmark(b.id).catch(() => undefined);
+          else {
+            if (t[0].page !== b.page) await backend.moveBookmark(b.id, t[0].page).catch(() => undefined);
+            nextBookmarks.push({ ...b, page: t[0].page });
+          }
+        }
+        setBookmarks(nextBookmarks.sort((a, c) => a.page - c.page));
+        setEditSteps((s) => [...s.slice(-9), step]);
+        setSelection([]);
+        setWorkingBytes(path, out);
+      } catch (e) {
+        toast(errorMessage(e), "error");
+      } finally {
+        setBusy(false);
+      }
+    },
+    [path, ann, busy, bookmarks],
+  );
+
+  const applyPlan = (plan: PagePlanItem[]) => {
+    const map: PageMap = new Map();
+    plan.forEach((item, j) => {
+      if (!("src" in item)) return;
+      const list = map.get(item.src + 1) ?? [];
+      list.push({ page: j + 1, rotate: item.rotate ?? 0 });
+      map.set(item.src + 1, list);
+    });
+    return applyEdit((bytes) => applyPagePlan(bytes, plan), map);
+  };
+
+  const undoPageEdit = async () => {
+    const step = editSteps[editSteps.length - 1];
+    if (!step || !ann) return false;
+    setEditSteps((s) => s.slice(0, -1));
+    ann.replaceAll(step.anns);
+    for (const b of bookmarks) await backend.deleteBookmark(b.id).catch(() => undefined);
+    const restored: BookmarkRow[] = [];
+    for (const b of step.bookmarks) {
+      const row = await backend.addBookmark(path, b.page, b.label).catch(() => null);
+      if (row) restored.push(row);
+    }
+    setBookmarks(restored);
+    restoreWorkingBytes(path, step.bytes, step.dirty);
+    toast("Page change undone", "info");
+    return true;
+  };
+
+  const count = pagesCount;
+  const all = () => Array.from({ length: count }, (_, i) => i);
+  const pageOps: PageOps = {
+    rotate: (pages, delta) => applyPlan(all().map((i) => ({ src: i, rotate: pages.includes(i + 1) ? delta : 0 }))),
+    remove: async (pages) => {
+      if (pages.length >= count) return toast("A PDF needs at least one page.", "error");
+      const annotated = (ann?.getSnapshot() ?? []).filter((a) => pages.includes(a.page)).length;
+      const ok = await confirmDialog({
+        title: `Delete ${pages.length} page${pages.length === 1 ? "" : "s"}?`,
+        message: `${annotated ? `${annotated} annotation${annotated === 1 ? "" : "s"} on ${pages.length === 1 ? "it" : "them"} will be removed too. ` : ""}You can undo this until you save.`,
+        confirmLabel: "Delete",
+        danger: true,
+      });
+      if (ok) await applyPlan(all().filter((i) => !pages.includes(i + 1)).map((i) => ({ src: i })));
+    },
+    duplicate: (pages) => applyPlan(all().flatMap((i) => (pages.includes(i + 1) ? [{ src: i }, { src: i }] : [{ src: i }]))),
+    move: (order) => applyPlan(order.map((p) => ({ src: p - 1 }))),
+    insertTemplate: async (after, template: Template) => {
+      const pdf = docRef.current;
+      if (!pdf) return;
+      const vp = (await pdf.getPage(Math.max(1, Math.min(after || 1, count)))).getViewport({ scale: 1 });
+      const plan: PagePlanItem[] = [];
+      all().forEach((i) => {
+        if (after === 0 && i === 0) plan.push({ template, size: [vp.width, vp.height] });
+        plan.push({ src: i });
+        if (i + 1 === after) plan.push({ template, size: [vp.width, vp.height] });
+      });
+      await applyPlan(plan);
+      toast(`${TEMPLATE_LABELS[template]} page added`, "success");
+    },
+    insertFile: async (after) => {
+      const picked = await openDialog({ multiple: true, filters: [{ name: "PDF or images", extensions: ["pdf", ...IMAGE_EXTS] }] });
+      if (!picked) return;
+      const files = Array.isArray(picked) ? picked : [picked];
+      try {
+        const parts: Uint8Array[] = [];
+        const images = [];
+        for (const f of files) {
+          const bytes = new Uint8Array(await backend.readFile(f));
+          if (f.toLowerCase().endsWith(".pdf")) parts.push(bytes);
+          else images.push(await normalizeImage(bytes, baseName(f)));
+        }
+        if (images.length) parts.push(await imagesToPdf(images, "a4", 18));
+        let added = 0;
+        const counts: number[] = [];
+        for (const p of parts) {
+          const d = await pdfjs.getDocument({ data: p.slice() }).promise;
+          counts.push(d.numPages);
+          added += d.numPages;
+          await d.destroy();
+        }
+        const map: PageMap = new Map();
+        for (let i = 1; i <= count; i++) map.set(i, [{ page: i <= after ? i : i + added, rotate: 0 }]);
+        await applyEdit(async (bytes) => {
+          let out = bytes;
+          let at = after;
+          for (let k = 0; k < parts.length; k++) {
+            out = await insertFromPdf(out, parts[k], at);
+            at += counts[k];
+          }
+          return out;
+        }, map);
+        toast(`Inserted ${added} page${added === 1 ? "" : "s"}`, "success");
+      } catch (e) {
+        toast(errorMessage(e), "error");
+      }
+    },
+    extract: async (pages) => {
+      try {
+        const bytes = await currentBytes(path, docRef.current);
+        const out = await extractPages(bytes, [...pages].sort((a, b) => a - b).map((p) => p - 1));
+        const dest = await writeNewFile("Save extracted pages", `${stem} (pages ${pages.length === 1 ? pages[0] : `${Math.min(...pages)}-${Math.max(...pages)}`}).pdf`, out);
+        if (dest) toast(`Extracted ${pages.length} page${pages.length === 1 ? "" : "s"}`, "success", { label: "Open", run: () => openPaths([dest]) });
+      } catch (e) {
+        toast(errorMessage(e), "error");
+      }
+    },
+    copyImage: async (pageNumber) => {
+      try {
+        const pdf = docRef.current!;
+        const canvas = await renderRegion(pdf, pageNumber, null, 2);
+        const anns = (ann?.onPage(pageNumber) ?? []).filter((a) => a.type !== "redact");
+        if (anns.length) {
+          const vp = (await pdf.getPage(pageNumber)).getViewport({ scale: 1 });
+          const layer = await svgToCanvas(annotationsSvg(anns, { x: 0, y: 0, w: vp.width, h: vp.height }, 2), canvas.width, canvas.height);
+          canvas.getContext("2d")!.drawImage(layer, 0, 0);
+        }
+        await writeClipboardImage(await canvasToBlob(canvas), formatLink({ file: path, page: pageNumber }, settingsRef.current.linkFormat, `${tab.title}, p. ${pageNumber}`));
+        canvas.width = 0;
+        toast(`Page ${pageNumber} copied as image`, "success");
+      } catch (e) {
+        toast(errorMessage(e), "error");
+      }
+    },
+  };
+
+  // ------------------------------------------------------------ exports
+  const exportAnnotations = async (kind: "json" | "md" | "pdf") => {
+    const list = (ann?.getSnapshot() ?? []).filter((a) => a.type !== "redact");
+    if (!list.length) return toast("There are no annotations to export yet.", "info");
+    try {
+      await ann?.flush();
+      if (kind === "pdf") {
+        const bytes = await currentBytes(path, docRef.current);
+        const out = await flattenToPdf(bytes, docRef.current!, list, { smoothing: settingsRef.current.smoothing, pressure: settingsRef.current.pressure });
+        const dest = await writeNewFile("Save flattened PDF", `${stem} (annotated).pdf`, out);
+        if (dest) toast("Flattened PDF saved", "success", { label: "Open", run: () => openPaths([dest]) });
+        return;
+      }
+      const title = docInfo?.title ?? stem;
+      const text = kind === "json" ? exportJson(path, title, list) : exportMarkdown(path, title, list, settingsRef.current.linkFormat);
+      const dest = await writeNewFile(kind === "json" ? "Export annotations as JSON" : "Export annotations as Markdown", `${stem} annotations.${kind}`, new TextEncoder().encode(text), kind);
+      if (dest) toast(`Exported ${list.length} annotations`, "success");
     } catch (e) {
       toast(errorMessage(e), "error");
     }
   };
 
-  const deleteBookmark = async (b: BookmarkRow) => {
+  const exportText = async () => {
+    const pdf = docRef.current;
+    if (!pdf) return;
+    try {
+      const parts: string[] = [];
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const content = await (await pdf.getPage(i)).getTextContent();
+        let line = "";
+        for (const item of content.items as Array<{ str?: string; hasEOL?: boolean }>) {
+          line += item.str ?? "";
+          if (item.hasEOL) line += "\n";
+        }
+        parts.push(`--- Page ${i} ---\n${line.trim()}`);
+      }
+      const text = parts.join("\n\n");
+      if (!text.replace(/--- Page \d+ ---/g, "").trim()) toast("This document has no selectable text (it may be a scan).", "info");
+      const dest = await writeNewFile("Save extracted text", `${stem}.txt`, new TextEncoder().encode(text), "txt");
+      if (dest) toast("Text extracted", "success");
+    } catch (e) {
+      toast(errorMessage(e), "error");
+    }
+  };
+
+  // ------------------------------------------------------------ fill & sign
+  const placeSignature = async (s: SignatureRow) => {
+    const img = new Image();
+    img.src = s.data;
+    await img.decode().catch(() => undefined);
+    const w = 150;
+    const h = img.naturalWidth ? (w * img.naturalHeight) / img.naturalWidth : 50;
+    setPlacement({ kind: "image", src: s.data, w, h, signature: true, label: s.name });
+    setTool("place");
+    toast("Click where the signature should go", "info");
+  };
+  const placeStamp = async (kind: "check" | "cross" | "dot" | "date") => {
+    if (kind === "date") {
+      const text = new Date().toLocaleDateString();
+      const fs = styleFor("text").width;
+      setPlacement({ kind: "text", text, w: text.length * fs * 0.6 + 8, h: fs * 1.5 + 4, fontSize: fs, label: "Date" });
+    } else {
+      const src = await stampImage(kind, styleFor("pen").color);
+      setPlacement({ kind: "image", src, w: 16, h: 16, label: kind });
+    }
+    setTool("place");
+  };
+  const placeText = (text: string) => {
+    const fs = styleFor("text").width;
+    setPlacement({ kind: "text", text, w: Math.min(300, text.length * fs * 0.58 + 10), h: fs * 1.5 + 4, fontSize: fs, label: text });
+    setTool("place");
+    toast("Click where the text should go", "info");
+  };
+
+  // ------------------------------------------------------------ protect
+  const redactionMarks = (annSnapshot ?? []).filter((a): a is MarkupAnnotation => a.type === "redact");
+  const applyRedactionMarks = async () => {
+    const pdf = docRef.current;
+    if (!pdf || !redactionMarks.length) return;
+    const pages = new Set(redactionMarks.map((m) => m.page)).size;
     const ok = await confirmDialog({
-      title: "Delete bookmark?",
-      message: `“${b.label}” on page ${b.page} will be removed.`,
-      confirmLabel: "Delete",
+      title: `Apply ${redactionMarks.length} redaction${redactionMarks.length === 1 ? "" : "s"}?`,
+      message: `VEYRA creates a new, redacted copy. On the ${pages} affected page${pages === 1 ? "" : "s"}, all original text and graphics are replaced by an image with the marked areas blacked out, so nothing underneath can be recovered or copied. Form data, embedded files and document metadata are removed. Bookmark titles of the outline are kept, so check them.`,
+      confirmLabel: "Create redacted copy",
       danger: true,
     });
     if (!ok) return;
     try {
-      await backend.deleteBookmark(b.id);
-      setBookmarks((list) => list.filter((x) => x.id !== b.id));
+      setBusy(true);
+      const bytes = await currentBytes(path, pdf);
+      const out = await applyRedactions(bytes, pdf, redactionMarks);
+      const dest = await writeNewFile("Save redacted copy", `${stem} (redacted).pdf`, out);
+      if (dest) {
+        toast("Redacted copy saved", "success", { label: "Open", run: () => openPaths([dest]) });
+        const clear = await confirmDialog({ title: "Remove the redaction marks from this document?", message: "The original file was not changed.", confirmLabel: "Remove marks" });
+        if (clear) ann?.commit({ remove: redactionMarks.map((m) => m.id) });
+      }
+    } catch (e) {
+      toast(errorMessage(e), "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const stripMeta = async () => {
+    const ok = await confirmDialog({
+      title: "Remove hidden metadata?",
+      message: "Creates a copy without title, author, subject, keywords, creator software and XMP metadata. The page content is unchanged.",
+      confirmLabel: "Create clean copy",
+    });
+    if (!ok) return;
+    try {
+      const out = await removeMetadata(await currentBytes(path, docRef.current));
+      const dest = await writeNewFile("Save clean copy", `${stem} (clean).pdf`, out);
+      if (dest) toast("Clean copy saved", "success", { label: "Open", run: () => openPaths([dest]) });
     } catch (e) {
       toast(errorMessage(e), "error");
     }
   };
 
-  const rotate = useCallback((delta: 90 | -90) => {
-    const viewer = viewerRef.current;
-    if (!viewer) return;
-    viewer.pagesRotation = (viewer.pagesRotation + delta + 360) % 360;
-  }, []);
-
-  const sidebarRef = useRef({ open: sidebarOpen, panel });
-  sidebarRef.current = { open: sidebarOpen, panel };
-  const toggleSidebar = useCallback((target?: SidePanel) => {
-    const { open, panel: current } = sidebarRef.current;
-    if (target) {
-      setSidebarOpen(!(open && current === target));
-      setPanel(target);
-    } else {
-      setSidebarOpen(!open);
-    }
-  }, []);
-
-  const customZoom = async () => {
-    const value = await promptDialog({
-      title: "Custom zoom",
-      message: "Enter a zoom level between 10% and 1000%.",
-      defaultValue: String(Math.round(scale * 100)),
-      confirmLabel: "Apply",
-    });
-    if (value === null) return;
-    const pct = parseFloat(value.replace("%", ""));
-    if (!Number.isFinite(pct) || pct < 10 || pct > 1000) {
-      toast("Enter a number between 10 and 1000.", "error");
+  // ------------------------------------------------------------ reader API
+  const toggleSidebar = useCallback((section?: SectionId) => {
+    if (!section) {
+      setLeftOpen((o) => !o);
       return;
     }
-    setZoom(String(pct / 100));
+    const panels = settingsRef.current.panels;
+    const side = panels.right.includes(section) ? "right" : "left";
+    if (side === "left") setLeftOpen(true);
+    else setRightOpen(true);
+    if (panels.collapsed.includes(section)) updateSetting("panels", { ...panels, collapsed: panels.collapsed.filter((c) => c !== section) });
+  }, []);
+
+  const undo = () => {
+    if (modeRef.current === "organize" && editSteps.length) void undoPageEdit();
+    else if (!ann?.undo() && editSteps.length) void undoPageEdit();
+  };
+  const redo = () => ann?.redo();
+
+  const deleteSelection = () => {
+    if (!ann || !selectionRef.current.length) return;
+    ann.commit({ remove: selectionRef.current });
+    setSelection([]);
   };
 
-  // Register an API for the command palette and global shortcuts.
   const api = useMemo<ReaderApi>(
     () => ({
+      kind: "pdf",
+      path: () => path,
       pagesCount: () => viewerRef.current?.pagesCount ?? 0,
       currentPage: () => viewerRef.current?.currentPageNumber ?? 1,
       goToPage,
@@ -587,10 +1197,17 @@ export function PdfReader({ tab, active }: { tab: DocTab; active: boolean }) {
       zoomOut: () => viewerRef.current?.decreaseScale(),
       setZoom,
       setLayout,
-      rotate,
-      openFind,
+      rotate: rotateView,
+      openFind: () => openFind(),
+      findAgain: (previous) => {
+        setFindOptions((o) => {
+          if (o.query) runFind(o, "again", previous);
+          else openFind();
+          return o;
+        });
+      },
       toggleSidebar,
-      toggleInfo: () => setInfoOpen((o) => !o),
+      toggleRightPanel: () => setRightOpen((o) => !o),
       addBookmark,
       back: () => travel("back"),
       forward: () => travel("forward"),
@@ -600,13 +1217,44 @@ export function PdfReader({ tab, active }: { tab: DocTab; active: boolean }) {
         pageInputRef.current?.focus();
         pageInputRef.current?.select();
       },
+      setMode,
+      undo: () => undoRef.current(),
+      redo: () => redoRef.current(),
+      hasSelection: () => selectionRef.current.length > 0,
+      deleteSelection: () => deleteRef.current(),
+      duplicateSelection: () => {
+        const a = annRef.current;
+        if (!a) return;
+        const sel = selectionRef.current.map((id) => a.get(id)).filter((x): x is Annotation => !!x && !isMarkup(x));
+        if (!sel.length) return;
+        const copies = sel.map((x) => ({ ...translate(x, 12, 12), id: newId(), created: Date.now(), updated: Date.now() }));
+        a.commit({ add: copies });
+        setSelection(copies.map((c) => c.id));
+      },
+      selectAllOnPage: () => {
+        const a = annRef.current;
+        if (a) setSelection(a.onPage(viewerRef.current?.currentPageNumber ?? 1).map((x) => x.id));
+      },
+      save,
+      saveAs,
+      reveal: (t) => void reveal(t),
+      copyPageLink: () => copyLink({ page: viewerRef.current?.currentPageNumber ?? 1 }),
+      scrollElement: () => containerRef.current,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [goToPage, setZoom, setLayout, rotate, openFind, toggleSidebar, addBookmark],
+    [path, goToPage, setZoom, setLayout, rotateView, openFind, runFind, toggleSidebar, addBookmark, setMode, save, saveAs, reveal, copyLink],
   );
+  const undoRef = useRef(undo);
+  const redoRef = useRef(redo);
+  const deleteRef = useRef(deleteSelection);
+  const annRef = useRef(ann);
+  undoRef.current = undo;
+  redoRef.current = redo;
+  deleteRef.current = deleteSelection;
+  annRef.current = ann;
   useEffect(() => readerRegistry.register(tab.id, api), [tab.id, api]);
 
-  // ------------------------------------------------------------ presentation mode
+  // ------------------------------------------------------------ presentation
   useEffect(() => {
     const viewer = viewerRef.current;
     if (!viewer) return;
@@ -631,48 +1279,30 @@ export function PdfReader({ tab, active }: { tab: DocTab; active: boolean }) {
     }
   }, [presentation]);
 
-  // ------------------------------------------------------------ keyboard
+  // ------------------------------------------------------------ contextual keys
   useEffect(() => {
-    if (!active) return;
+    if (!focused || !visible) return;
     const onKey = (e: KeyboardEvent) => {
-      if (modalOpen || !viewerRef.current) return;
+      if (modalOpen || !viewerRef.current || e.defaultPrevented) return;
       const viewer = viewerRef.current;
-      const ctrl = e.ctrlKey || e.metaKey;
+      const typing = isTypingTarget(e.target);
       const key = e.key;
-      const typing = isTyping(e.target);
       const pageMode = presentation || layoutRef.current === "single";
-
       const handled = (() => {
-        if (ctrl && !e.shiftKey && key.toLowerCase() === "f") return openFind(), true;
-        if (key === "F3") {
-          if (findOptions.query) runFind(findOptions, "again", e.shiftKey);
-          else openFind();
-          return true;
-        }
         if (key === "Escape") {
+          if (placement) return setPlacement(null), setTool("select"), true;
+          if (snip) return setSnip(null), true;
+          if (noteEditor) return setNoteEditor(null), true;
+          if (editingId) return false;
+          if (selectionRef.current.length) return setSelection([]), true;
+          if (useApp.getState().tool !== "select") return setTool("select"), true;
           if (presentation) return useApp.setState({ presentation: false }), true;
           if (findOpen) return closeFind(), true;
           if (useApp.getState().focusMode) return useApp.setState({ focusMode: false }), true;
           return false;
         }
-        if (key === "F5") return useApp.setState({ presentation: !presentation }), true;
-        if (ctrl && e.shiftKey && key.toLowerCase() === "f") return useApp.setState({ focusMode: !useApp.getState().focusMode }), true;
-        if (typing) return false;
-        if (ctrl && (key === "=" || key === "+")) return viewer.increaseScale(), true;
-        if (ctrl && key === "-") return viewer.decreaseScale(), true;
-        if (ctrl && key === "0") return setZoom("page-fit"), true;
-        if (ctrl && key === "1") return setZoom("page-actual"), true;
-        if (ctrl && key === "2") return setZoom("page-width"), true;
-        if (ctrl && key.toLowerCase() === "g") return api.focusPageInput(), true;
-        if (ctrl && key.toLowerCase() === "b") return addBookmark(), true;
-        if (ctrl && key.toLowerCase() === "d") return setInfoOpen((o) => !o), true;
-        if (ctrl && key.toLowerCase() === "r") return rotate(e.shiftKey ? -90 : 90), true;
-        if (key === "F4") return toggleSidebar(), true;
-        if (e.altKey && key === "ArrowLeft") return travel("back"), true;
-        if (e.altKey && key === "ArrowRight") return travel("forward"), true;
-        if (ctrl) return false;
-        if (key === "Home") return goToPage(1), true;
-        if (key === "End") return goToPage(viewer.pagesCount), true;
+        if (typing || e.ctrlKey || e.metaKey || e.altKey) return false;
+        if ((key === "Delete" || key === "Backspace") && selectionRef.current.length) return deleteSelection(), true;
         if (pageMode) {
           if (["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"].includes(key)) return viewer.nextPage(), true;
           if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace"].includes(key)) return viewer.previousPage(), true;
@@ -691,209 +1321,282 @@ export function PdfReader({ tab, active }: { tab: DocTab; active: boolean }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, modalOpen, presentation, findOpen, findOptions, api]);
+  }, [focused, visible, modalOpen, presentation, findOpen, placement, snip, noteEditor, editingId]);
 
-  // Re-measure when this tab becomes visible again.
   useEffect(() => {
-    if (active) requestAnimationFrame(() => viewerRef.current?.update());
-  }, [active]);
+    if (visible) requestAnimationFrame(() => viewerRef.current?.update());
+  }, [visible]);
+
+  // Leaving a drawing tool or mode clears transient state.
+  const tool = useApp((s) => s.tool);
+  useEffect(() => {
+    if (tool !== "place") setPlacement(null);
+    if (tool !== "snip") setSnip(null);
+  }, [tool]);
 
   // ------------------------------------------------------------ render
-  const zoomLabel =
-    preset && ZOOM_PRESETS.find((p) => p.value === preset) ? ZOOM_PRESETS.find((p) => p.value === preset)!.label : `${Math.round(scale * 100)}%`;
   const chromeHidden = presentation || focusMode;
   const progress = pagesCount ? page / pagesCount : 0;
 
-  const zoomItems: MenuEntry[] = [
-    ...ZOOM_PRESETS.map((p) => ({ label: p.label, checked: preset === p.value, onSelect: () => setZoom(p.value) })),
-    "divider",
-    ...ZOOM_STEPS.map((z) => ({
-      label: `${Math.round(z * 100)}%`,
-      checked: !preset && Math.abs(scale - z) < 0.001,
-      onSelect: () => setZoom(String(z)),
-    })),
-    "divider",
-    { label: "Custom…", onSelect: customZoom },
-  ];
+  const ctxValue: ReaderContextValue | null =
+    doc && ready && ann && containerRef.current && mainRef.current
+      ? {
+          tabId: tab.id,
+          path,
+          title: tab.title,
+          doc,
+          viewer: ready.viewer,
+          link: ready.link,
+          bus: ready.bus,
+          container: containerRef.current,
+          main: mainRef.current,
+          ann,
+          rotation,
+          focused,
+          selection,
+          setSelection,
+          editingId,
+          setEditingId,
+          noteEditor,
+          setNoteEditor,
+          snip,
+          setSnip,
+          flash,
+          placement,
+          setPlacement,
+          pointer,
+          selectionVersion,
+          bumpSelectionVersion: () => setSelectionVersion((v) => v + 1),
+          copyAnnotations,
+          linkFor,
+          copyLink,
+        }
+      : null;
 
-  const viewItems: MenuEntry[] = [
-    { heading: "Page layout" },
-    ...LAYOUTS.map((l) => ({ label: l.label, checked: layout === l.id, onSelect: () => setLayout(l.id) })),
-    "divider",
-    { label: "Rotate clockwise", icon: <RotateCw size={15} />, shortcut: "Ctrl+R", onSelect: () => rotate(90) },
-    { label: "Rotate counter-clockwise", icon: <RotateCcw size={15} />, shortcut: "Ctrl+Shift+R", onSelect: () => rotate(-90) },
-    "divider",
-    { heading: "Page colours" },
-    { label: "Original", checked: settings.pageTone === "original", onSelect: () => updateSetting("pageTone", "original") },
-    { label: "Night (inverted)", checked: settings.pageTone === "night", onSelect: () => updateSetting("pageTone", "night") },
-    { label: "Sepia", checked: settings.pageTone === "sepia", onSelect: () => updateSetting("pageTone", "sepia") },
-  ];
+  const pageMenuItems = (pageNumber: number): MenuEntry[] => {
+    const pages = selectedPages.length ? selectedPages : [pageNumber];
+    const label = pages.length > 1 ? `${pages.length} pages` : `page ${pageNumber}`;
+    return [
+      { heading: label[0].toUpperCase() + label.slice(1) },
+      { label: "Rotate right", icon: <RotateCw size={15} />, onSelect: () => pageOps.rotate(pages, 90) },
+      { label: "Rotate left", icon: <RotateCcw size={15} />, onSelect: () => pageOps.rotate(pages, -90) },
+      { label: "Duplicate", icon: <CopyPlus size={15} />, onSelect: () => pageOps.duplicate(pages) },
+      { label: "Extract to new PDF…", icon: <FileDown size={15} />, onSelect: () => pageOps.extract(pages) },
+      { label: "Delete", icon: <Trash2 size={15} />, danger: true, disabled: pages.length >= pagesCount, onSelect: () => pageOps.remove(pages) },
+      "divider",
+      { heading: "Insert page after" },
+      ...(Object.keys(TEMPLATE_LABELS) as Template[]).map((t) => ({ label: TEMPLATE_LABELS[t], icon: <FilePlus2 size={15} />, onSelect: () => pageOps.insertTemplate(Math.max(...pages), t) })),
+      "divider",
+      { label: "Copy page as image", icon: <Copy size={15} />, onSelect: () => pageOps.copyImage(pageNumber) },
+      { label: "Copy link to page", icon: <Link2 size={15} />, onSelect: () => copyLink({ page: pageNumber }) },
+      {
+        label: "Send page to canvas",
+        icon: <Send size={15} />,
+        onSelect: async () => {
+          const vp = (await doc!.getPage(pageNumber)).getViewport({ scale: 1 });
+          sendToCanvas({ kind: "page", w: 240, h: (240 * vp.height) / vp.width + 30, ref: { file: path, page: pageNumber }, title: `${tab.title}, p. ${pageNumber}` });
+        },
+      },
+      { label: "Organize pages…", icon: <LayoutGrid size={15} />, onSelect: () => setMode("organize") },
+    ];
+  };
 
-  const moreItems: MenuEntry[] = [
-    { label: "Presentation", icon: <Presentation size={15} />, shortcut: "F5", onSelect: () => useApp.setState({ presentation: true }) },
-    { label: "Full screen", icon: <Expand size={15} />, shortcut: "F11", onSelect: () => toggleFullscreen() },
-    { label: "Focus mode", icon: <Focus size={15} />, shortcut: "Ctrl+Shift+F", onSelect: () => useApp.setState({ focusMode: true }) },
-    "divider",
-    { label: "Document information", icon: <Info size={15} />, shortcut: "Ctrl+D", onSelect: () => setInfoOpen(true) },
-    { label: "Show in File Explorer", icon: <FolderSearch size={15} />, onSelect: () => revealInExplorer(path) },
-    "divider",
-    { label: "Close document", icon: <X size={15} />, shortcut: "Ctrl+W", onSelect: () => closeTab(tab.id) },
-  ];
+  const sections: Record<SectionId, SectionDef> | null = doc
+    ? {
+        thumbnails: {
+          id: "thumbnails",
+          title: "Pages",
+          icon: <LayoutPanelLeft size={14} />,
+          grow: 2,
+          node: (
+            <Thumbnails
+              doc={doc}
+              currentPage={page}
+              rotation={rotation}
+              onSelect={goToPage}
+              selected={selectedPages}
+              onSelectPages={setSelectedPages}
+              onContext={(p, x, y) => setPageMenu({ page: p, x, y })}
+            />
+          ),
+        },
+        outline: {
+          id: "outline",
+          title: "Outline",
+          icon: <ListTree size={14} />,
+          node: <Outline doc={doc} onNavigate={(dest) => linkRef.current?.goToDestination(dest as string)} onExternal={openExternalLink} />,
+        },
+        bookmarks: {
+          id: "bookmarks",
+          title: "Bookmarks",
+          icon: <Bookmark size={14} />,
+          node: <Bookmarks bookmarks={bookmarks} currentPage={page} onSelect={goToPage} onAdd={addBookmark} onRename={renameBookmark} onDelete={deleteBookmark} />,
+        },
+        annotations: {
+          id: "annotations",
+          title: "Annotations",
+          icon: <PenTool size={14} />,
+          grow: 1.5,
+          node: ctxValue ? (
+            <AnnotationsPanel
+              onGo={(a) => {
+                void reveal({ page: a.page, rect: bbox(a) });
+                setSelection([a.id]);
+              }}
+              onExport={exportAnnotations}
+            />
+          ) : null,
+        },
+        info: {
+          id: "info",
+          title: "Document information",
+          icon: <Info size={14} />,
+          node: <InfoPanel path={path} info={docInfo} file={fileInfo} pagesCount={pagesCount} currentPage={page} formFields={formFields} />,
+        },
+      }
+    : null;
 
-  return (
-    <div
-      className={cx("flex h-full min-h-0 flex-col", presentation && "veyra-presentation")}
-      data-page-tone={settings.pageTone}
-    >
+  const reader = (
+    <div className={cx("flex h-full min-h-0 flex-col", presentation && "veyra-presentation")} data-page-tone={settings.pageTone}>
       {!chromeHidden && (
-        <div
-          role="toolbar"
-          aria-label="Document toolbar"
-          className="relative flex shrink-0 items-center gap-0.5 border-b border-border bg-surface px-2"
-          style={{ height: "var(--toolbar-h)" }}
-        >
-          <IconButton label="Sidebar (F4)" active={sidebarOpen} onClick={() => toggleSidebar()}>
-            <PanelLeft size={17} />
-          </IconButton>
-          <IconButton label="Back (Alt+Left)" disabled={historyDepth.back === 0} onClick={() => travel("back")}>
-            <ArrowLeft size={16} />
-          </IconButton>
-          <IconButton label="Forward (Alt+Right)" disabled={historyDepth.forward === 0} onClick={() => travel("forward")}>
-            <ArrowRight size={16} />
-          </IconButton>
-          <Divider />
-          <IconButton label="Previous page" disabled={page <= 1} onClick={() => viewerRef.current?.previousPage()}>
-            <ChevronLeft size={17} />
-          </IconButton>
-          <form
-            className="flex items-center gap-1.5 text-[12.5px] text-muted"
-            onSubmit={(e) => {
-              e.preventDefault();
+        <>
+          <MainToolbar
+            mode={mode}
+            onMode={setMode}
+            page={page}
+            pagesCount={pagesCount}
+            pageInput={pageInput}
+            onPageInput={setPageInput}
+            onPageSubmit={() => {
               const n = parseInt(pageInput, 10);
               if (Number.isFinite(n)) goToPage(n);
-              else setPageInput(String(viewerRef.current?.currentPageNumber ?? page));
+              else setPageInput(String(page));
               containerRef.current?.focus({ preventScroll: true });
             }}
-          >
-            <input
-              ref={pageInputRef}
-              value={pageInput}
-              onChange={(e) => setPageInput(e.target.value.replace(/[^0-9]/g, ""))}
-              onBlur={() => setPageInput(String(viewerRef.current?.currentPageNumber ?? pageRef.current))}
-              aria-label="Page number"
-              inputMode="numeric"
-              className="h-7 w-12 rounded-md border border-border bg-bg text-center text-[12.5px] text-text outline-none focus:border-accent"
+            pageInputRef={pageInputRef}
+            scale={scale}
+            preset={preset}
+            layout={layout}
+            leftOpen={leftOpen}
+            rightOpen={rightOpen}
+            findOpen={findOpen}
+            canBack={historyDepth.back > 0}
+            canForward={historyDepth.forward > 0}
+            dirty={dirty}
+            progress={progress}
+            actions={{
+              toggleLeft: () => setLeftOpen((o) => !o),
+              toggleRight: () => setRightOpen((o) => !o),
+              back: () => travel("back"),
+              forward: () => travel("forward"),
+              prev: () => viewerRef.current?.previousPage(),
+              next: () => viewerRef.current?.nextPage(),
+              zoomIn: () => viewerRef.current?.increaseScale(),
+              zoomOut: () => viewerRef.current?.decreaseScale(),
+              setZoom,
+              customZoom: async () => {
+                const value = await promptDialog({ title: "Custom zoom", message: "Enter a zoom level between 10% and 1000%.", defaultValue: String(Math.round(scale * 100)), confirmLabel: "Apply" });
+                if (value === null) return;
+                const pct = parseFloat(value.replace("%", ""));
+                if (!Number.isFinite(pct) || pct < 10 || pct > 1000) return toast("Enter a number between 10 and 1000.", "error");
+                setZoom(String(pct / 100));
+              },
+              setLayout,
+              rotate: rotateView,
+              find: () => (findOpen ? closeFind() : openFind()),
+              bookmark: addBookmark,
+              save: () => void save(),
+              saveAs: () => void saveAs(),
+              present: () => useApp.setState({ presentation: true }),
+              fullscreen: () => toggleFullscreen(),
+              focusMode: () => useApp.setState({ focusMode: true }),
+              copyPageLink: () => copyLink({ page }),
+              reveal: () => revealInExplorer(path),
+              close: () => closeTab(tab.id),
+            }}
+          />
+          {mode === "annotate" && (
+            <AnnotateBar canUndo={!!ann?.canUndo() || editSteps.length > 0} canRedo={!!ann?.canRedo()} onUndo={undo} onRedo={redo} onExport={exportAnnotations} />
+          )}
+          {mode === "fill" && (
+            <FillBar
+              formFields={formFields}
+              signatures={signatures}
+              onSignature={placeSignature}
+              onNewSignature={() => setSigDialog(true)}
+              onStamp={placeStamp}
+              onText={placeText}
+              onAutoFill={async () => {
+                if (!doc || !containerRef.current) return;
+                const p = settings.profile;
+                if (!Object.values(p).some((v) => v.trim())) {
+                  toast("Add your details in Settings → Fill & Sign first.", "info", { label: "Open", run: () => useApp.setState({ settingsOpen: true, settingsSection: "fill" }) });
+                  return;
+                }
+                const n = await autoFillForm(doc, containerRef.current, p);
+                toast(n ? `Filled ${n} field${n === 1 ? "" : "s"} from your profile` : "No empty fields matched your profile", n ? "success" : "info");
+              }}
+              onResetForm={async () => {
+                const ok = await confirmDialog({ title: "Reset the form?", message: "Unsaved field values are cleared.", confirmLabel: "Reset", danger: true });
+                if (ok) reloadSession(path);
+              }}
             />
-            <span className="whitespace-nowrap">of {pagesCount || "—"}</span>
-          </form>
-          <IconButton label="Next page" disabled={page >= pagesCount} onClick={() => viewerRef.current?.nextPage()}>
-            <ChevronRight size={17} />
-          </IconButton>
-          <Divider />
-          <IconButton label="Zoom out (Ctrl+-)" onClick={() => viewerRef.current?.decreaseScale()}>
-            <Minus size={16} />
-          </IconButton>
-          <Menu
-            items={zoomItems}
-            trigger={(p) => (
-              <button
-                {...p}
-                type="button"
-                aria-label="Zoom level"
-                className="inline-flex h-8 min-w-[92px] items-center justify-between gap-1 rounded-md px-2 text-[12.5px] text-text hover:bg-hover"
-              >
-                {zoomLabel}
-                <ChevronDown size={13} className="text-subtle" />
-              </button>
-            )}
-          />
-          <IconButton label="Zoom in (Ctrl++)" onClick={() => viewerRef.current?.increaseScale()}>
-            <Plus size={16} />
-          </IconButton>
-          <Divider />
-          <Menu
-            items={viewItems}
-            trigger={(p) => (
-              <IconButton label="View options" {...p}>
-                {layout === "spread" || layout === "cover" ? <Columns2 size={16} /> : <LayoutPanelLeft size={16} />}
-              </IconButton>
-            )}
-          />
-          <div className="flex-1" />
-          <IconButton label="Find (Ctrl+F)" active={findOpen} onClick={() => (findOpen ? closeFind() : openFind())}>
-            <Search size={16} />
-          </IconButton>
-          <IconButton label="Bookmark this page (Ctrl+B)" onClick={addBookmark}>
-            <BookmarkPlus size={16} />
-          </IconButton>
-          <IconButton label="Document information (Ctrl+D)" active={infoOpen} onClick={() => setInfoOpen((o) => !o)}>
-            <Info size={16} />
-          </IconButton>
-          <Menu
-            align="end"
-            items={moreItems}
-            trigger={(p) => (
-              <IconButton label="More" {...p}>
-                <Ellipsis size={17} />
-              </IconButton>
-            )}
-          />
-          <div className="absolute inset-x-0 bottom-0 h-[2px]" aria-hidden>
-            <div className="h-full bg-accent/70 transition-[width] duration-300" style={{ width: `${progress * 100}%` }} />
-          </div>
-        </div>
+          )}
+          {mode === "protect" && (
+            <ProtectBar
+              marks={redactionMarks.length}
+              onRedactSelection={() => {
+                if (!ctxValue) return;
+                const made = createMarkupFromSelection(ctxValue, "redact");
+                if (!made.length) toast("Select text first, or use the box tool to mark an area.", "info");
+              }}
+              onApply={applyRedactionMarks}
+              onClearMarks={() => ann?.commit({ remove: redactionMarks.map((m) => m.id) })}
+              onStripMetadata={stripMeta}
+            />
+          )}
+          {mode === "convert" && (
+            <ConvertBar
+              onImages={() => setImagesDialog(true)}
+              onText={exportText}
+              onExport={exportAnnotations}
+              onCopyPage={() => pageOps.copyImage(page)}
+              onAppend={() => pageOps.insertFile(pagesCount)}
+            />
+          )}
+        </>
       )}
 
       <div className="flex min-h-0 flex-1">
-        {!chromeHidden && sidebarOpen && doc && (
-          <aside className="flex w-[236px] shrink-0 flex-col border-r border-border bg-surface" aria-label="Navigation">
-            <div className="flex h-10 shrink-0 items-center gap-0.5 border-b border-border px-1.5" role="tablist">
-              {(
-                [
-                  ["thumbnails", "Pages", <LayoutPanelLeft key="t" size={14} />],
-                  ["outline", "Outline", <ListTree key="o" size={14} />],
-                  ["bookmarks", "Bookmarks", <Bookmark key="b" size={14} />],
-                ] as const
-              ).map(([id, label, icon]) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={panel === id}
-                  onClick={() => setPanel(id)}
-                  className={cx(
-                    "flex h-7 min-w-0 flex-1 items-center justify-center gap-1 rounded-md px-1 text-[11.5px] transition-colors",
-                    panel === id ? "bg-hover text-text" : "text-muted hover:text-text",
-                  )}
-                >
-                  {icon}
-                  {label}
-                </button>
-              ))}
-            </div>
-            <div className="min-h-0 flex-1">
-              {panel === "thumbnails" && <Thumbnails doc={doc} currentPage={page} rotation={rotation} onSelect={goToPage} />}
-              {panel === "outline" && (
-                <Outline doc={doc} onNavigate={(dest) => linkRef.current?.goToDestination(dest as string)} onExternal={openExternalLink} />
-              )}
-              {panel === "bookmarks" && (
-                <Bookmarks
-                  bookmarks={bookmarks}
-                  currentPage={page}
-                  onSelect={goToPage}
-                  onAdd={addBookmark}
-                  onRename={renameBookmark}
-                  onDelete={deleteBookmark}
-                />
-              )}
-            </div>
-          </aside>
-        )}
+        {!chromeHidden && leftOpen && sections && <SidebarHost side="left" sections={sections} onClose={() => setLeftOpen(false)} />}
 
-        <main className="relative min-w-0 flex-1" aria-label={tab.title}>
-          <div ref={containerRef} className="veyra-viewer-container" tabIndex={0}>
+        <main ref={mainRef} className="relative min-w-0 flex-1" aria-label={tab.title} onPointerDownCapture={() => focusPane(paneOf(tab.id))}>
+          <div
+            ref={containerRef}
+            className={cx("veyra-viewer-container", settings.highlightFields && "veyra-hl-fields", tool === "place" && "cursor-copy")}
+            tabIndex={0}
+          >
             <div ref={viewerElRef} className="pdfViewer" />
           </div>
+
+          {ctxValue && (
+            <>
+              <PageOverlays />
+              <TextSelectionBar />
+              <AnnotationSelectionBar />
+              <SnipBar />
+              <NotePopover />
+            </>
+          )}
+
+          {placement && (
+            <div className="glass anim-pop absolute left-1/2 top-3 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border border-border bg-elevated py-1 pl-3 pr-1 text-[12.5px] shadow-[var(--shadow)]">
+              Click on the page to place “{placement.label}”
+              <IconButton size="sm" label="Cancel (Esc)" onClick={() => { setPlacement(null); setTool("select"); }}>
+                <X size={14} />
+              </IconButton>
+            </div>
+          )}
 
           {findOpen && !presentation && (
             <FindBar
@@ -917,6 +1620,19 @@ export function PdfReader({ tab, active }: { tab: DocTab; active: boolean }) {
             />
           )}
 
+          {mode === "organize" && doc && (
+            <OrganizeView
+              doc={doc}
+              ops={pageOps}
+              busy={busy}
+              onOpenPage={(p) => {
+                setModeState("read");
+                requestAnimationFrame(() => goToPage(p));
+              }}
+              onClose={() => setModeState("read")}
+            />
+          )}
+
           {status.kind === "loading" && (
             <div className="absolute inset-0 flex items-center justify-center bg-canvas">
               <div className="flex flex-col items-center gap-3 text-[12.5px] text-muted">
@@ -925,7 +1641,6 @@ export function PdfReader({ tab, active }: { tab: DocTab; active: boolean }) {
               </div>
             </div>
           )}
-
           {status.kind === "error" && (
             <div className="absolute inset-0 flex items-center justify-center bg-canvas p-6">
               <div className="max-w-[420px] rounded-xl border border-border bg-surface p-6 text-center">
@@ -933,18 +1648,19 @@ export function PdfReader({ tab, active }: { tab: DocTab; active: boolean }) {
                 <h2 className="mt-3 font-display text-[15px] font-semibold">Couldn’t open this document</h2>
                 <p className="mt-2 text-[13px] text-muted">{status.message}</p>
                 <div className="mt-5 flex justify-center gap-2">
-                  <button type="button" onClick={() => closeTab(tab.id)} className="h-8 rounded-md px-3 text-[13px] text-muted hover:bg-hover">
+                  <button type="button" onClick={() => closeTab(tab.id, true)} className="h-8 rounded-md px-3 text-[13px] text-muted hover:bg-hover">
                     Close
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setReloadKey((k) => k + 1)}
-                    className="h-8 rounded-md bg-accent px-3 text-[13px] font-medium text-accent-fg"
-                  >
+                  <button type="button" onClick={() => setReloadKey((k) => k + 1)} className="h-8 rounded-md bg-accent px-3 text-[13px] font-medium text-accent-fg">
                     Try again
                   </button>
                 </div>
               </div>
+            </div>
+          )}
+          {busy && mode !== "organize" && (
+            <div className="glass absolute bottom-4 left-1/2 z-30 -translate-x-1/2 rounded-full border border-border bg-elevated px-3 py-1.5 text-[12px] text-muted shadow-[var(--shadow)]">
+              Working…
             </div>
           )}
 
@@ -960,11 +1676,7 @@ export function PdfReader({ tab, active }: { tab: DocTab; active: boolean }) {
                 <IconButton size="sm" label="Next page" onClick={() => viewerRef.current?.nextPage()}>
                   <ChevronRight size={15} />
                 </IconButton>
-                <IconButton
-                  size="sm"
-                  label="Exit (Esc)"
-                  onClick={() => useApp.setState({ presentation: false, focusMode: false })}
-                >
+                <IconButton size="sm" label="Exit (Esc)" onClick={() => useApp.setState({ presentation: false, focusMode: false })}>
                   <X size={15} />
                 </IconButton>
               </div>
@@ -972,17 +1684,131 @@ export function PdfReader({ tab, active }: { tab: DocTab; active: boolean }) {
           )}
         </main>
 
-        {!chromeHidden && infoOpen && (
-          <InfoPanel
-            path={path}
-            info={docInfo}
-            file={fileInfo}
-            pagesCount={pagesCount}
-            currentPage={page}
-            onClose={() => setInfoOpen(false)}
-          />
-        )}
+        {!chromeHidden && rightOpen && sections && <SidebarHost side="right" sections={sections} onClose={() => setRightOpen(false)} />}
       </div>
+
+      {pageMenu && <MenuPopup point={{ x: pageMenu.x, y: pageMenu.y }} items={pageMenuItems(pageMenu.page)} onClose={() => setPageMenu(null)} />}
+      {sigDialog && (
+        <SignatureDialog
+          onClose={() => setSigDialog(false)}
+          onCreated={(s) => {
+            setSignatures((list) => [s, ...list]);
+            void placeSignature(s);
+          }}
+        />
+      )}
+      {imagesDialog && doc && <PagesToImagesDialog doc={doc} path={path} current={page} ann={ann} onClose={() => setImagesDialog(false)} />}
     </div>
+  );
+
+  // The provider is always rendered so the viewer's DOM is never re-created.
+  return <ReaderContext.Provider value={ctxValue}>{reader}</ReaderContext.Provider>;
+}
+
+function paneOf(tabId: string): "primary" | "secondary" {
+  const { split } = useApp.getState();
+  return split && split.secondaryId === tabId ? "secondary" : "primary";
+}
+
+function PagesToImagesDialog({
+  doc,
+  path,
+  current,
+  ann,
+  onClose,
+}: {
+  doc: PDFDocumentProxy;
+  path: string;
+  current: number;
+  ann: AnnotationDoc | null;
+  onClose: () => void;
+}) {
+  const [format, setFormat] = useState<"png" | "jpg">("png");
+  const [dpi, setDpi] = useState("150");
+  const [range, setRange] = useState<"all" | "current" | "custom">("all");
+  const [custom, setCustom] = useState("");
+  const [withAnns, setWithAnns] = useState(true);
+  const [progress, setProgress] = useState<string | null>(null);
+
+  const parseRange = (): number[] => {
+    if (range === "current") return [current];
+    if (range === "all") return Array.from({ length: doc.numPages }, (_, i) => i + 1);
+    const out = new Set<number>();
+    for (const part of custom.split(",")) {
+      const [a, b] = part.split("-").map((x) => parseInt(x.trim(), 10));
+      if (!Number.isFinite(a)) continue;
+      for (let p = a; p <= (Number.isFinite(b) ? b : a); p++) if (p >= 1 && p <= doc.numPages) out.add(p);
+    }
+    return [...out].sort((x, y) => x - y);
+  };
+
+  const run = async () => {
+    const pages = parseRange();
+    if (!pages.length) return toast("Choose at least one page.", "error");
+    const folder = await openDialog({ directory: true, title: "Choose a folder for the images" });
+    if (!folder || Array.isArray(folder)) return;
+    const sep = folder.includes("\\") ? "\\" : "/";
+    const stem = stripExtension(baseName(path));
+    const scale = Number(dpi) / 72;
+    try {
+      for (let i = 0; i < pages.length; i++) {
+        const p = pages[i];
+        setProgress(`Page ${i + 1} of ${pages.length}…`);
+        const canvas = await renderRegion(doc, p, null, scale);
+        if (withAnns) {
+          const anns = (ann?.onPage(p) ?? []).filter((a) => a.type !== "redact");
+          if (anns.length) {
+            const vp = (await doc.getPage(p)).getViewport({ scale: 1 });
+            const layer = await svgToCanvas(annotationsSvg(anns, { x: 0, y: 0, w: vp.width, h: vp.height }, scale), canvas.width, canvas.height);
+            canvas.getContext("2d")!.drawImage(layer, 0, 0);
+          }
+        }
+        const blob = await canvasToBlob(canvas, format === "png" ? "image/png" : "image/jpeg", 0.92);
+        canvas.width = 0;
+        await backend.writeFile(`${folder}${sep}${stem}-p${String(p).padStart(3, "0")}.${format}`, new Uint8Array(await blob.arrayBuffer()));
+      }
+      toast(`Saved ${pages.length} image${pages.length === 1 ? "" : "s"}`, "success");
+      onClose();
+    } catch (e) {
+      toast(errorMessage(e), "error");
+    } finally {
+      setProgress(null);
+    }
+  };
+
+  return (
+    <Modal
+      title="Export pages as images"
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button variant="primary" disabled={!!progress} onClick={run}>
+            {progress ?? "Choose folder and export"}
+          </Button>
+        </>
+      }
+    >
+      <div className="grid grid-cols-[110px_1fr] items-center gap-3 text-[13px]">
+        <span className="text-muted">Format</span>
+        <Segmented label="Format" value={format} onChange={setFormat} options={[{ value: "png", label: "PNG" }, { value: "jpg", label: "JPEG" }]} />
+        <span className="text-muted">Resolution</span>
+        <Segmented label="Resolution" value={dpi} onChange={setDpi} options={[{ value: "96", label: "96 dpi" }, { value: "150", label: "150 dpi" }, { value: "300", label: "300 dpi" }]} />
+        <span className="text-muted">Pages</span>
+        <Segmented label="Pages" value={range} onChange={setRange} options={[{ value: "all", label: "All" }, { value: "current", label: `Page ${current}` }, { value: "custom", label: "Custom" }]} />
+        {range === "custom" && (
+          <>
+            <span />
+            <input value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="e.g. 1-3, 7, 10-12" className="h-8 rounded-md border border-border bg-surface px-2.5 text-[13px] outline-none focus:border-accent" />
+          </>
+        )}
+        <span className="text-muted">Annotations</span>
+        <label className="flex items-center gap-2 text-text">
+          <input type="checkbox" checked={withAnns} onChange={(e) => setWithAnns(e.target.checked)} /> Include annotations
+        </label>
+      </div>
+    </Modal>
   );
 }

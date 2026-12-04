@@ -238,3 +238,128 @@ textarea,
 .veyra-presentation .veyra-viewer-container {
   scrollbar-width: none;
 }
+
+/* ---------------------------------------------------------------- wallpaper & glass */
+
+.veyra-wallpaper {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.veyra-wallpaper-image {
+  position: absolute;
+  inset: calc(var(--wall-blur, 0px) * -2);
+  background-size: cover;
+  background-position: center;
+  filter: blur(var(--wall-blur, 0px));
+}
+.veyra-wallpaper-dim {
+  position: absolute;
+  inset: 0;
+  background: rgb(0 0 0 / var(--wall-dim, 0.25));
+}
+html.has-wallpaper,
+html.has-wallpaper body {
+  background: transparent;
+}
+html.has-wallpaper[data-theme="dark"] {
+  --bg: rgb(11 15 23 / calc(var(--glass-opacity) * 0.6));
+  --surface: rgb(16 21 31 / var(--glass-opacity));
+  --surface-2: rgb(24 30 43 / var(--glass-opacity));
+}
+html.has-wallpaper[data-theme="light"] {
+  --bg: rgb(238 240 244 / calc(var(--glass-opacity) * 0.6));
+  --surface: rgb(250 251 252 / var(--glass-opacity));
+  --surface-2: rgb(236 238 243 / var(--glass-opacity));
+}
+html.has-wallpaper .glass {
+  backdrop-filter: blur(18px) saturate(1.35);
+}
+html.wall-behind-pages .veyra-viewer-container,
+html.wall-behind-pages .bg-canvas {
+  background: transparent;
+}
+
+/* ---------------------------------------------------------------- annotation layer */
+
+.veyra-ann-host {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  overflow: visible;
+}
+.veyra-ann-world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+.veyra-ann-svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+.veyra-text-editor {
+  position: absolute;
+  resize: none;
+  overflow: hidden;
+  padding: 2px;
+  border: none;
+  outline: 1.5px solid var(--accent);
+  border-radius: 2px;
+  font-family: "Segoe UI", Helvetica, Arial, sans-serif;
+  pointer-events: auto;
+  user-select: text;
+}
+@keyframes veyra-flash {
+  0% {
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.veyra-flash {
+  fill: color-mix(in srgb, var(--accent) 22%, transparent);
+  stroke: var(--accent);
+  stroke-width: 2;
+  animation: veyra-flash 2.6s ease-out forwards;
+}
+[data-page-tone="night"] .veyra-ann-svg {
+  filter: invert(0.92) hue-rotate(180deg);
+}
+
+/* Fillable form fields */
+.veyra-hl-fields .annotationLayer .textWidgetAnnotation :is(input, textarea),
+.veyra-hl-fields .annotationLayer .choiceWidgetAnnotation select,
+.veyra-hl-fields .annotationLayer .buttonWidgetAnnotation:is(.checkBox, .radioButton) input {
+  background-color: color-mix(in srgb, var(--accent) 14%, transparent) !important;
+  outline: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+/* ---------------------------------------------------------------- canvas & panes */
+
+.veyra-canvas {
+  background-color: var(--canvas);
+  background-image: radial-gradient(circle, var(--border-strong) 1px, transparent 1.2px);
+}
+html.wall-behind-pages .veyra-canvas {
+  background-color: transparent;
+}
+.veyra-pane-focused::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 55%, transparent);
+  z-index: 50;
+}

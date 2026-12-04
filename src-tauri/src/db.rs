@@ -51,6 +51,32 @@ CREATE TABLE session (
     state TEXT NOT NULL,
     saved INTEGER NOT NULL
 );
+"#,
+r#"
+CREATE TABLE annotations (
+    id          TEXT PRIMARY KEY,
+    document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    page        INTEGER NOT NULL,
+    kind        TEXT NOT NULL,
+    data        TEXT NOT NULL,
+    updated     INTEGER NOT NULL
+);
+CREATE INDEX idx_annotations_document ON annotations(document_id, page);
+
+CREATE TABLE canvases (
+    id      TEXT PRIMARY KEY,
+    name    TEXT NOT NULL,
+    data    TEXT NOT NULL,
+    created INTEGER NOT NULL,
+    updated INTEGER NOT NULL
+);
+
+CREATE TABLE signatures (
+    id      TEXT PRIMARY KEY,
+    name    TEXT NOT NULL,
+    data    TEXT NOT NULL,
+    created INTEGER NOT NULL
+);
 "#];
 
 pub fn open(path: &Path) -> rusqlite::Result<Connection> {

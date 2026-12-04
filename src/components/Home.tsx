@@ -1,8 +1,12 @@
-import { useMemo, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import {
   BookOpen,
   Copy,
+  FileImage,
+  FileStack,
   FileText,
+  Pencil,
+  Shapes,
   FolderOpen,
   FolderSearch,
   LayoutGrid,
@@ -16,7 +20,10 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { useApp, forgetDocument, openPaths, setDocumentFlags, updateSetting } from "../store/app";
+import { useApp, closeTab, forgetDocument, refreshCanvases, refreshRecents, openCanvasTab, openPaths, promptDialog, confirmDialog, setDocumentFlags, updateSetting } from "../store/app";
+import { deleteCanvas, renameCanvas } from "../lib/canvas";
+import { newCanvasPrompt } from "./canvas/CanvasDrawer";
+import type { CanvasMeta } from "../lib/types";
 import { copyText, openDocumentsDialog, pickFolder, revealInExplorer, type FolderListing } from "../lib/actions";
 import { baseName, dirName, formatBytes, formatRelative, fuzzyScore, stripExtension } from "../lib/format";
 import type { DocumentRow, ViewState } from "../lib/types";
@@ -24,6 +31,7 @@ import { Button, IconButton, Kbd, Menu, MenuPopup, cx, type MenuEntry } from "./
 
 const SECTIONS = [
   { id: "continue", label: "Continue reading" },
+  { id: "canvases", label: "Canvases" },
   { id: "pinned", label: "Pinned" },
   { id: "favourites", label: "Favourites" },
   { id: "recent", label: "Recent documents" },
@@ -33,11 +41,18 @@ type SortKey = "recent" | "name" | "size";
 
 export function Home() {
   const recents = useApp((s) => s.recents);
+  const canvases = useApp((s) => s.canvases);
   const settings = useApp((s) => s.settings);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortKey>("recent");
   const [folder, setFolder] = useState<FolderListing | null>(null);
   const [menu, setMenu] = useState<{ doc: DocumentRow; x: number; y: number } | null>(null);
+
+  // Reading progress and thumbnails may have changed while documents were open.
+  useEffect(() => {
+    refreshRecents();
+    refreshCanvases();
+  }, []);
 
   const hidden = new Set(settings.homeHidden);
   const show = (id: string) => !hidden.has(id) && !query;
@@ -89,7 +104,7 @@ export function Home() {
             <h1 className="font-display text-[26px] font-semibold tracking-tight">Library</h1>
             <p className="mt-1 text-[13px] text-muted">Everything stays on this computer.</p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button variant="primary" icon={<FileText size={15} />} onClick={openDocumentsDialog}>
               Open document
             </Button>
@@ -102,10 +117,26 @@ export function Home() {
             >
               Open folder
             </Button>
+            <Button icon={<FileStack size={15} />} onClick={() => useApp.setState({ toolDialog: "merge" })}>
+              Merge PDFs
+            </Button>
+            <Button icon={<FileImage size={15} />} onClick={() => useApp.setState({ toolDialog: "images" })}>
+              Images to PDF
+            </Button>
+            <Button
+              icon={<Shapes size={15} />}
+              onClick={async () => {
+                const id = await newCanvasPrompt();
+                const meta = useApp.getState().canvases.find((c) => c.id === id);
+                if (id && meta) openCanvasTab(id, meta.name);
+              }}
+            >
+              New canvas
+            </Button>
           </div>
         </header>
 
-        {recents.length === 0 && !folder ? (
+        {recents.length === 0 && !folder && canvases.length === 0 ? (
           <EmptyLibrary />
         ) : (
           <>
@@ -163,6 +194,12 @@ export function Home() {
             )}
 
             {show("continue") && continueDoc && <ContinueCard doc={continueDoc} onContext={openContext} />}
+
+            {show("canvases") && canvases.length > 0 && (
+              <Section title="Canvases" count={canvases.length}>
+                <CanvasList canvases={canvases} />
+              </Section>
+            )}
 
             {show("pinned") && pinned.length > 0 && (
               <Section title="Pinned" count={pinned.length}>
@@ -469,6 +506,65 @@ function EmptyLibrary() {
           <Kbd>K</Kbd> Commands
         </span>
       </div>
+    </div>
+  );
+}
+
+function CanvasList({ canvases }: { canvases: CanvasMeta[] }) {
+  const [menu, setMenu] = useState<{ c: CanvasMeta; x: number; y: number } | null>(null);
+  return (
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3">
+      {canvases.map((c) => (
+        <button
+          key={c.id}
+          type="button"
+          onClick={() => openCanvasTab(c.id, c.name)}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            setMenu({ c, x: e.clientX, y: e.clientY });
+          }}
+          className="glass flex items-center gap-3 rounded-xl border border-border bg-surface p-3 text-left transition-colors hover:border-border-strong"
+        >
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent/12 text-accent">
+            <Shapes size={18} />
+          </span>
+          <span className="min-w-0">
+            <span className="block truncate text-[13px] font-medium">{c.name}</span>
+            <span className="block text-[11.5px] text-subtle">Edited {formatRelative(c.updated)}</span>
+          </span>
+        </button>
+      ))}
+      {menu && (
+        <MenuPopup
+          point={{ x: menu.x, y: menu.y }}
+          onClose={() => setMenu(null)}
+          items={[
+            { label: "Open", icon: <Shapes size={15} />, onSelect: () => openCanvasTab(menu.c.id, menu.c.name) },
+            {
+              label: "Rename…",
+              icon: <Pencil size={15} />,
+              onSelect: async () => {
+                const name = await promptDialog({ title: "Rename canvas", defaultValue: menu.c.name, confirmLabel: "Rename" });
+                if (name?.trim()) await renameCanvas(menu.c.id, name.trim());
+              },
+            },
+            "divider",
+            {
+              label: "Delete",
+              icon: <Trash2 size={15} />,
+              danger: true,
+              onSelect: async () => {
+                const ok = await confirmDialog({ title: `Delete “${menu.c.name}”?`, message: "The canvas and everything on it is removed. Linked documents are not affected.", confirmLabel: "Delete", danger: true });
+                if (!ok) return;
+                for (const t of useApp.getState().tabs.filter((t) => t.canvasId === menu.c.id)) {
+                  await closeTab(t.id, true);
+                }
+                await deleteCanvas(menu.c.id);
+              },
+            },
+          ]}
+        />
+      )}
     </div>
   );
 }

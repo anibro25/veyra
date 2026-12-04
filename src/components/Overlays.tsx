@@ -78,6 +78,11 @@ export function DialogHost() {
             <Button variant="ghost" onClick={cancel}>
               {dialog.cancelLabel ?? "Cancel"}
             </Button>
+            {dialog.alternateLabel && (
+              <Button variant="secondary" onClick={() => closeDialog("alternate")}>
+                {dialog.alternateLabel}
+              </Button>
+            )}
             <Button ref={confirmRef} type="submit" variant={dialog.danger ? "danger" : "primary"}>
               {dialog.confirmLabel ?? "OK"}
             </Button>
@@ -106,6 +111,18 @@ export function Toasts() {
             <Info size={16} className="mt-px shrink-0 text-muted" />
           )}
           <span className="leading-snug">{t.message}</span>
+          {t.action && (
+            <button
+              type="button"
+              onClick={() => {
+                t.action?.run();
+                dismissToast(t.id);
+              }}
+              className="ml-1 shrink-0 rounded-md px-2 py-0.5 text-[12.5px] font-medium text-accent hover:bg-accent/10"
+            >
+              {t.action.label}
+            </button>
+          )}
           <button
             type="button"
             aria-label="Dismiss"
@@ -128,7 +145,7 @@ export function DropOverlay() {
       <div className={cx("flex h-full w-full flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-accent/70 bg-accent/5")}>
         <Upload size={34} className="text-accent" />
         <p className="font-display text-lg font-semibold">Drop to open</p>
-        <p className="text-[13px] text-muted">PDF files and folders containing PDFs</p>
+        <p className="text-[13px] text-muted">PDF files, folders containing PDFs, or images to convert</p>
       </div>
     </div>
   );

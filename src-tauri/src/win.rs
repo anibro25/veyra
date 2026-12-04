@@ -55,3 +55,30 @@ pub fn set_open_with(enable: bool) -> io::Result<()> {
     }
     Ok(())
 }
+
+const LINK_SCHEME: &str = "veyra";
+
+pub fn link_protocol_registered() -> bool {
+    RegKey::predef(HKEY_CURRENT_USER)
+        .open_subkey(classes(&format!(r"{LINK_SCHEME}\shell\open\command")))
+        .is_ok()
+}
+
+/// Registers veyra:// links for the current user so other apps (e.g. Obsidian) can open them.
+pub fn set_link_protocol(enable: bool) -> io::Result<()> {
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    if enable {
+        let exe = std::env::current_exe()?;
+        let exe = exe.to_string_lossy().into_owned();
+        let (root, _) = hkcu.create_subkey(classes(LINK_SCHEME))?;
+        root.set_value("", &"URL:VEYRA link")?;
+        root.set_value("URL Protocol", &"")?;
+        let (icon, _) = hkcu.create_subkey(classes(&format!(r"{LINK_SCHEME}\DefaultIcon")))?;
+        icon.set_value("", &format!("\"{exe}\",0"))?;
+        let (cmd, _) = hkcu.create_subkey(classes(&format!(r"{LINK_SCHEME}\shell\open\command")))?;
+        cmd.set_value("", &format!("\"{exe}\" \"%1\""))?;
+    } else {
+        let _ = hkcu.delete_subkey_all(classes(LINK_SCHEME));
+    }
+    Ok(())
+}

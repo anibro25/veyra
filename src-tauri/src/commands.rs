@@ -276,15 +276,16 @@ pub fn forget_document(db: State<'_, Db>, path: String) -> CmdResult<()> {
     Ok(())
 }
 
-/// Clears reading history. Keeps pinned, favourite and bookmarked documents
-/// (and their bookmarks) but resets every saved reading position.
+/// Clears reading history. Keeps pinned, favourite, bookmarked and annotated documents
+/// (and their bookmarks and annotations) but resets every saved reading position.
 #[tauri::command]
 pub fn clear_history(db: State<'_, Db>) -> CmdResult<()> {
     let mut conn = db.0.lock().map_err(err)?;
     let tx = conn.transaction().map_err(err)?;
     tx.execute(
         "DELETE FROM documents WHERE pinned = 0 AND favourite = 0
-         AND id NOT IN (SELECT document_id FROM bookmarks)",
+         AND id NOT IN (SELECT document_id FROM bookmarks)
+         AND id NOT IN (SELECT document_id FROM annotations)",
         [],
     )
     .map_err(err)?;
@@ -355,6 +356,14 @@ pub fn rename_bookmark(db: State<'_, Db>, id: i64, label: String) -> CmdResult<(
         params![id, label],
     )
     .map_err(err)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn move_bookmark(db: State<'_, Db>, id: i64, page: i64) -> CmdResult<()> {
+    let conn = db.0.lock().map_err(err)?;
+    conn.execute("UPDATE bookmarks SET page = ?2 WHERE id = ?1", params![id, page])
+        .map_err(err)?;
     Ok(())
 }
 
@@ -440,5 +449,31 @@ pub fn set_open_with(enable: bool) -> CmdResult<()> {
     {
         let _ = enable;
         Err("Only available on Windows".into())
+    }
+}
+
+#[tauri::command]
+pub fn link_protocol_status() -> bool {
+    #[cfg(windows)]
+    {
+        crate::win::link_protocol_registered()
+    }
+    #[cfg(not(windows))]
+    {
+        false
+    }
+}
+
+/// Lets other apps open veyra:// links in VEYRA (current user only).
+#[tauri::command]
+pub fn set_link_protocol(enable: bool) -> CmdResult<()> {
+    #[cfg(windows)]
+    {
+        crate::win::set_link_protocol(enable).map_err(err)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = enable;
+        Err("Registering veyra:// links is currently available on Windows".into())
     }
 }

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { renderThumbnailUrl, RenderQueue, type PDFDocumentProxy } from "../../lib/pdf";
 import { cx } from "../ui/controls";
 
-const THUMB_WIDTH = 124;
+const THUMB_WIDTH = 116;
 const LABEL_HEIGHT = 26;
 const GAP = 14;
 const OVERSCAN = 4;
@@ -17,11 +17,17 @@ export function Thumbnails({
   currentPage,
   rotation,
   onSelect,
+  selected = [],
+  onSelectPages,
+  onContext,
 }: {
   doc: PDFDocumentProxy;
   currentPage: number;
   rotation: number;
   onSelect: (page: number) => void;
+  selected?: number[];
+  onSelectPages?: (pages: number[]) => void;
+  onContext?: (page: number, x: number, y: number) => void;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [aspect, setAspect] = useState(1.3);
@@ -140,7 +146,26 @@ export function Thumbnails({
       <button
         key={page}
         type="button"
-        onClick={() => onSelect(page)}
+        onClick={(e) => {
+          if (onSelectPages && (e.ctrlKey || e.metaKey)) {
+            onSelectPages(selected.includes(page) ? selected.filter((p) => p !== page) : [...selected, page]);
+            return;
+          }
+          if (onSelectPages && e.shiftKey) {
+            const anchorPage = selected[selected.length - 1] ?? currentPage;
+            const [a, b] = anchorPage < page ? [anchorPage, page] : [page, anchorPage];
+            onSelectPages(Array.from({ length: b - a + 1 }, (_, k) => a + k));
+            return;
+          }
+          onSelectPages?.([]);
+          onSelect(page);
+        }}
+        onContextMenu={(e) => {
+          if (!onContext) return;
+          e.preventDefault();
+          if (onSelectPages && !selected.includes(page)) onSelectPages([page]);
+          onContext(page, e.clientX, e.clientY);
+        }}
         aria-label={`Page ${page}`}
         aria-current={active ? "page" : undefined}
         className="absolute left-0 right-0 flex flex-col items-center"
@@ -149,7 +174,10 @@ export function Thumbnails({
         <div
           className={cx(
             "overflow-hidden rounded-[3px] bg-white transition-shadow",
-            active ? "ring-2 ring-accent ring-offset-2 ring-offset-surface" : "ring-1 ring-border hover:ring-border-strong",
+            active || selected.includes(page)
+              ? "ring-2 ring-accent ring-offset-2 ring-offset-surface"
+              : "ring-1 ring-border hover:ring-border-strong",
+            selected.includes(page) && "opacity-90",
           )}
           style={{ width: THUMB_WIDTH, height: itemHeight - GAP - LABEL_HEIGHT }}
         >
