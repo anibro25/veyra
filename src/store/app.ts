@@ -112,7 +112,11 @@ const get = useApp.getState;
 // ---------------------------------------------------------------- feedback
 
 let toastCounter = 0;
-export function toast(message: string, tone: Toast["tone"] = "info", action?: Toast["action"]) {
+export function toast(message: string, tone: Toast["tone"] = "info", action?: Toast["action"]): void {
+  showToast(message, tone, action);
+}
+
+function showToast(message: string, tone: Toast["tone"], action?: Toast["action"]) {
   const id = ++toastCounter;
   set((s) => ({ toasts: [...s.toasts.slice(-3), { id, message, tone, action }] }));
   window.setTimeout(() => dismissToast(id), tone === "error" ? 7000 : action ? 6000 : 3500);
@@ -121,7 +125,7 @@ export function toast(message: string, tone: Toast["tone"] = "info", action?: To
 
 /** Hint shown while the user picks a spot for a placement; it disappears as soon as the place tool ends. */
 export function placeHint(message: string) {
-  const id = toast(message, "info");
+  const id = showToast(message, "info");
   const unsub = useApp.subscribe((s) => {
     if (s.tool !== "place") {
       dismissToast(id);
