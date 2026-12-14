@@ -19,6 +19,7 @@ import {
   Square,
   X,
 } from "lucide-react";
+import { MusicButton } from "./music/MusicButton";
 import {
   activateTab,
   addToGroup,
@@ -299,6 +300,7 @@ export function TitleBar() {
         <div data-tauri-drag-region className="h-full min-w-[24px] flex-1" />
       </div>
 
+      <MusicButton />
       <IconButton label="Canvas drawer (Alt+C)" active={drawerOpen} onClick={() => toggleDrawer()}>
         <Shapes size={16} />
       </IconButton>

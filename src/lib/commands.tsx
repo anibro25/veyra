@@ -19,6 +19,13 @@ import {
   FileText,
   Focus,
   FolderOpen,
+  Headphones,
+  MicVocal,
+  Pause,
+  Repeat,
+  Shuffle,
+  SkipBack,
+  SkipForward,
   Hand,
   Highlighter,
   House,
@@ -72,6 +79,7 @@ import { readerRegistry, type CanvasApi, type ReaderApi } from "./readers";
 import { backupLibrary, openDocumentsDialog, toggleFullscreen } from "./actions";
 import type { ToolId } from "./annotations/model";
 import { TOOL_LABELS } from "./annotations/tools";
+import { cycleRepeat, next as nextSong, openMusic, previous as previousSong, setShuffle, toggleMusicPanel, togglePlay, useMusic } from "./music/player";
 
 export interface CommandContext {
   reader?: ReaderApi;
@@ -122,6 +130,16 @@ export const COMMANDS: Command[] = [
   { id: "app.merge", label: "Merge PDFs…", group: "General", icon: <FileStack size={s()} />, keywords: "combine join", run: () => useApp.setState({ toolDialog: "merge" }) },
   { id: "app.images", label: "Images to PDF…", group: "General", icon: <FileImage size={s()} />, keywords: "convert jpg png scan", run: () => useApp.setState({ toolDialog: "images" }) },
   { id: "app.backup", label: "Back up library…", group: "General", icon: <DatabaseBackup size={s()} />, keywords: "export bookmarks annotations", run: backupLibrary },
+
+  // Music
+  { id: "music.panel", label: "Music player", group: "Music", keys: ["Ctrl+Alt+M"], global: true, icon: <Headphones size={s()} />, keywords: "song spotify youtube radio lyrics", run: toggleMusicPanel },
+  { id: "music.toggle", label: "Music: Play / pause", group: "Music", keys: ["Ctrl+Alt+Space"], global: true, icon: <Pause size={s()} />, run: togglePlay },
+  { id: "music.next", label: "Music: Next song", group: "Music", keys: ["Ctrl+Alt+ArrowRight"], global: true, icon: <SkipForward size={s()} />, run: () => nextSong() },
+  { id: "music.previous", label: "Music: Previous song", group: "Music", keys: ["Ctrl+Alt+ArrowLeft"], global: true, icon: <SkipBack size={s()} />, run: previousSong },
+  { id: "music.search", label: "Music: Search songs…", group: "Music", icon: <Headphones size={s()} />, keywords: "spotify youtube playlist", run: () => openMusic("search") },
+  { id: "music.lyrics", label: "Music: Show lyrics", group: "Music", icon: <MicVocal size={s()} />, run: () => { useMusic.setState({ view: "lyrics" }); openMusic("now"); } },
+  { id: "music.shuffle", label: "Music: Toggle shuffle", group: "Music", icon: <Shuffle size={s()} />, run: () => setShuffle(!useMusic.getState().shuffle) },
+  { id: "music.repeat", label: "Music: Change repeat", group: "Music", icon: <Repeat size={s()} />, run: cycleRepeat },
 
   // Tabs & layout
   { id: "tab.close", label: "Close tab", group: "Tabs", keys: ["Ctrl+W"], global: true, icon: <X size={s()} />, when: (c) => !!c.tabId, run: (c) => c.tabId && closeTab(c.tabId) },

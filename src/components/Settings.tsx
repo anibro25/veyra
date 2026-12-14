@@ -4,6 +4,7 @@ import {
   BookOpen,
   Database,
   FolderSearch,
+  Headphones,
   ImageIcon,
   Info,
   Keyboard,
@@ -29,8 +30,9 @@ import { displayKey, eventToKey } from "../lib/keys";
 import { Button, IconButton, Kbd, Segmented, Toggle, cx } from "./ui/controls";
 import { SignatureDialog } from "./ToolDialogs";
 import { WALLPAPER_PRESETS } from "../lib/wallpapers";
+import { openMusic } from "../lib/music/player";
 
-type Section = "appearance" | "reader" | "pen" | "fill" | "links" | "library" | "privacy" | "keyboard" | "about";
+type Section = "appearance" | "reader" | "pen" | "fill" | "links" | "music" | "library" | "privacy" | "keyboard" | "about";
 
 const SECTIONS: Array<{ id: Section; label: string; icon: ReactNode }> = [
   { id: "appearance", label: "Appearance", icon: <Palette size={16} /> },
@@ -38,6 +40,7 @@ const SECTIONS: Array<{ id: Section; label: string; icon: ReactNode }> = [
   { id: "pen", label: "Pen & annotations", icon: <PenTool size={16} /> },
   { id: "fill", label: "Fill & Sign", icon: <PenLine size={16} /> },
   { id: "links", label: "Links & Obsidian", icon: <Link2 size={16} /> },
+  { id: "music", label: "Music", icon: <Headphones size={16} /> },
   { id: "library", label: "Documents & library", icon: <Database size={16} /> },
   { id: "privacy", label: "Privacy", icon: <Shield size={16} /> },
   { id: "keyboard", label: "Keyboard shortcuts", icon: <Keyboard size={16} /> },
@@ -102,6 +105,7 @@ function SettingsPanel() {
             {section === "pen" && <PenSection />}
             {section === "fill" && <FillSection />}
             {section === "links" && <LinksSection />}
+            {section === "music" && <MusicSection />}
             {section === "library" && <LibrarySection />}
             {section === "privacy" && <PrivacySection />}
             {section === "keyboard" && <KeyboardSection />}
@@ -507,6 +511,59 @@ function FillSection() {
 }
 
 // ---------------------------------------------------------------- links
+
+function MusicSection() {
+  const [online, setOnline] = useSetting("musicOnline");
+  const [source, setSource] = useSetting("musicSource");
+  const [lyrics, setLyrics] = useSetting("musicShowLyrics");
+  const [video, setVideo] = useSetting("musicShowVideo");
+  const [resume, setResume] = useSetting("musicResume");
+  const [size, setSize] = useSetting("musicLyricsSize");
+  const folders = useApp((s) => s.settings.musicFolders);
+  return (
+    <>
+      <p className="mb-2 text-[12.5px] leading-relaxed text-muted">
+        Play music without leaving your documents: open it from the headphones button in the title bar or with <Kbd>Ctrl+Alt+M</Kbd>. Play/pause is <Kbd>Ctrl+Alt+Space</Kbd>.
+      </p>
+      <Heading>Sources</Heading>
+      <Row
+        title="Online music"
+        description="YouTube search, YouTube and Spotify links, Audius, internet radio and lyrics from LRCLIB. Only music requests use the internet; documents never leave this computer."
+      >
+        <Toggle label="Online music" checked={online} onChange={setOnline} />
+      </Row>
+      <Row title="Search with" description="Audius has free music from independent artists.">
+        <Segmented label="Default music search" value={source} onChange={setSource} options={[{ value: "youtube", label: "YouTube" }, { value: "audius", label: "Audius" }]} />
+      </Row>
+      <Row title="Music folders" description={folders.length ? folders.join(" · ") : "Add folders in the music player under My music."}>
+        <Button
+          onClick={() => {
+            useApp.setState({ settingsOpen: false, settingsSection: null });
+            openMusic("files");
+          }}
+        >
+          Manage
+        </Button>
+      </Row>
+      <Heading>Player</Heading>
+      <Row title="Show lyrics first" description="Live, time-synced lyrics when available; otherwise plain lyrics.">
+        <Toggle label="Show lyrics first" checked={lyrics} onChange={setLyrics} />
+      </Row>
+      <Row title="Lyrics size">
+        <div className="flex items-center gap-2">
+          <input type="range" min={12} max={26} value={size} onChange={(e) => setSize(Number(e.target.value))} aria-label="Lyrics size" className="w-32 accent-[var(--accent)]" />
+          <span className="w-8 text-right text-[12px] tabular-nums text-muted">{size}px</span>
+        </div>
+      </Row>
+      <Row title="Show YouTube videos" description="Off keeps it to audio only, for fewer distractions.">
+        <Toggle label="Show YouTube videos" checked={video} onChange={setVideo} />
+      </Row>
+      <Row title="Remember the queue" description="Reopen VEYRA with the same songs, paused where you left off.">
+        <Toggle label="Remember the queue" checked={resume} onChange={setResume} />
+      </Row>
+    </>
+  );
+}
 
 function LinksSection() {
   const [linkFormat, setLinkFormat] = useSetting("linkFormat");

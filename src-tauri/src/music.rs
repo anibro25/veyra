@@ -43,7 +43,7 @@ fn err<E: std::fmt::Display>(e: E) -> String {
 pub async fn music_search(music: State<'_, Music>, source: String, query: String) -> CmdResult<Vec<Track>> {
     let http = music.http()?;
     match source.as_str() {
-        "youtube" => youtube::search(&http, &query).await,
+        "youtube" => youtube::search(&http, &query).await.map(|r| r.into_iter().map(youtube::tidy).collect()),
         "audius" => audius::search(&http, &query).await,
         "radio" => radio::search(&http, &query, true).await,
         "radio-name" => radio::search(&http, &query, false).await,
@@ -64,16 +64,20 @@ pub async fn music_import(music: State<'_, Music>, link: String) -> CmdResult<Im
     if text::spotify_ref(link).is_some() {
         return spotify::import(&http, link).await;
     }
+    let tidy = |mut i: Imported| {
+        i.tracks = i.tracks.into_iter().map(youtube::tidy).collect();
+        i
+    };
     let video = text::youtube_video_id(link);
     if let Some(list) = text::youtube_playlist_id(link) {
         match youtube::playlist(&http, &list, video.as_deref(), 1000).await {
-            Ok(p) => return Ok(p),
+            Ok(p) => return Ok(tidy(p)),
             Err(e) if video.is_none() => return Err(e),
             Err(_) => {}
         }
     }
     if let Some(id) = video {
-        let t = youtube::video(&http, &id).await?;
+        let t = youtube::tidy(youtube::video(&http, &id).await?);
         return Ok(Imported { name: t.title.clone(), tracks: vec![t] });
     }
     Err("Paste a YouTube or Spotify link (a song, playlist or album).".into())

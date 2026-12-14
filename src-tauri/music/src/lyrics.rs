@@ -1,6 +1,6 @@
 //! Lyrics from LRCLIB (lrclib.net), a free, open lyrics database with time-synced lines.
 
-use crate::text::{encode, overlap, parse_lrc};
+use crate::text::{encode, overlap, parse_lrc, strip_noise};
 use crate::{Http, Lyrics};
 use serde_json::Value;
 
@@ -51,7 +51,9 @@ fn to_lyrics(v: &Value) -> Lyrics {
 
 /// Lyrics for a song; `Ok(None)` when LRCLIB has none.
 pub async fn find(http: &Http, title: &str, artist: &str, duration: f64) -> Result<Option<Lyrics>, String> {
-    let title = title.trim();
+    // "Song (feat. X)" and "Song [Official Video]" are stored as plain "Song".
+    let cleaned = strip_noise(title);
+    let title = if cleaned.is_empty() { title.trim() } else { cleaned.as_str() };
     if title.is_empty() {
         return Ok(None);
     }
@@ -98,5 +100,7 @@ mod tests {
         let l = find(&http, "Blinding Lights", "The Weeknd", 200.0).await.expect("lrclib").expect("lyrics");
         println!("lyrics: {} synced lines, first {:?}", l.synced.len(), l.synced.first());
         assert!(l.synced.len() > 10);
+        let f = find(&http, "Levitating (feat. DaBaby)", "Dua Lipa", 203.0).await.expect("lrclib").expect("feat lyrics");
+        println!("feat lyrics: {} synced lines", f.synced.len());
     }
 }

@@ -149,6 +149,20 @@ pub async fn video(http: &Http, id: &str) -> Result<Track, String> {
 
 const UNWANTED: &[&str] = &["live", "cover", "karaoke", "instrumental", "remix", "sped", "slowed", "reverb", "8d", "nightcore", "reaction", "lesson", "tutorial", "edit"];
 
+/// Display form of a YouTube result: "Artist - Song (Official Video)" becomes "Song" by "Artist".
+pub fn tidy(mut t: Track) -> Track {
+    if t.source == "youtube" {
+        let (title, artist) = text::clean_title(&t.title, &t.artist);
+        if !title.is_empty() {
+            t.title = title;
+        }
+        if !artist.is_empty() {
+            t.artist = artist;
+        }
+    }
+    t
+}
+
 /// Score of a search result as a match for `title` by `artist` lasting `duration` seconds.
 pub fn match_score(title: &str, artist: &str, duration: f64, cand: &Track) -> f64 {
     let hay = format!("{} {}", cand.title, cand.artist);

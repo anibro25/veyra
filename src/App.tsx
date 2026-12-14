@@ -7,6 +7,8 @@ import { extension } from "./lib/format";
 import { eventToKey, isTypingTarget } from "./lib/keys";
 import { commandContext, commandsForKey } from "./lib/commands";
 import { flushAllAnnotations } from "./lib/annotations/store";
+import { flushMusicSession, initMusic } from "./lib/music/player";
+import { MusicPanel } from "./components/music/MusicPanel";
 import {
   choiceDialog,
   confirmDialog,
@@ -175,6 +177,7 @@ export default function App() {
       const platform = await backend.platform().catch(() => "windows");
       useApp.setState({ platform });
       await loadSettings();
+      void initMusic();
       await refreshCanvases();
       await restoreSession();
       await refreshRecents();
@@ -235,6 +238,7 @@ export default function App() {
     const un = win.onCloseRequested(async (event) => {
       if (closing) return;
       event.preventDefault();
+      flushMusicSession();
       const timeout = new Promise((r) => setTimeout(r, 2000));
       await Promise.race([flushAllAnnotations(), timeout]);
       const dirty = useApp.getState().dirty;
@@ -280,6 +284,7 @@ export default function App() {
       <div className="relative flex h-full flex-col">
         {!hideChrome && <TitleBar />}
         <Workspace />
+        <MusicPanel />
         <CommandPalette />
         <SettingsDialog />
         <GlobalToolDialogs />

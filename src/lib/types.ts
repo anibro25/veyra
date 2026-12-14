@@ -68,6 +68,15 @@ export interface Settings {
   linkFormat: "markdown" | "url";
   drawerHeight: number;
   defaultCanvasId: string;
+  /** Online music (YouTube, Spotify links, Audius, radio, lyrics); local files work without it. */
+  musicOnline: boolean;
+  musicSource: "youtube" | "audius";
+  musicShowLyrics: boolean;
+  musicShowVideo: boolean;
+  musicResume: boolean;
+  musicVolume: number;
+  musicFolders: string[];
+  musicLyricsSize: number;
 }
 
 export const DEFAULT_PEN_COLORS = ["#1f2430", "#2f6fed", "#e5484d", "#30a46c", "#f5a524", "#8e4ec6", "#ffffff"];
@@ -114,6 +123,14 @@ export const DEFAULT_SETTINGS: Settings = {
   linkFormat: "markdown",
   drawerHeight: 280,
   defaultCanvasId: "",
+  musicOnline: false,
+  musicSource: "youtube",
+  musicShowLyrics: true,
+  musicShowVideo: false,
+  musicResume: true,
+  musicVolume: 70,
+  musicFolders: [],
+  musicLyricsSize: 15,
 };
 
 export interface DocumentRow {

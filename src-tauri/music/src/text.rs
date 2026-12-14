@@ -37,7 +37,7 @@ fn is_noise(segment: &str) -> bool {
 }
 
 /// Removes "(Official Video)", "[4K]", "【MV】", "(feat. X)" and similar segments.
-fn strip_noise(title: &str) -> String {
+pub fn strip_noise(title: &str) -> String {
     let mut out = String::new();
     let chars: Vec<char> = title.chars().collect();
     let mut i = 0;
@@ -308,6 +308,13 @@ mod tests {
             ("Tum Hi Ho".into(), "Arijit Singh".into())
         );
         assert_eq!(clean_title("Song (Live at Wembley)", "Band"), ("Song (Live at Wembley)".into(), "Band".into()));
+    }
+
+    #[test]
+    fn noise() {
+        assert_eq!(strip_noise("VOGUE (feat. Tame Impala & FKA Twigs)"), "VOGUE");
+        assert_eq!(strip_noise("Global Warming (feat. Sensato)"), "Global Warming");
+        assert_eq!(strip_noise("Shape of You [Official Lyric Video]"), "Shape of You");
     }
 
     #[test]
