@@ -1,0 +1,295 @@
+[1m[92m    Updating[0m crates.io index
+[1m[92m     Locking[0m 153 packages to highest compatible versions
+[1m[92m      Adding[0m lofty v0.22.4 [1m[33m(available: v0.26.0)[0m
+[1m[92m      Adding[0m reqwest v0.12.28 [1m[33m(available: v0.13.5)[0m
+[1m[92m Downloading[0m crates ...
+[1m[92m  Downloaded[0m adler2 v2.0.1
+[1m[92m  Downloaded[0m atomic-waker v1.1.2
+[1m[92m  Downloaded[0m base64 v0.22.1
+[1m[92m  Downloaded[0m form_urlencoded v1.2.3
+[1m[92m  Downloaded[0m tower-service v0.3.3
+[1m[92m  Downloaded[0m cfg_aliases v0.2.2
+[1m[92m  Downloaded[0m http-body v1.1.0
+[1m[92m  Downloaded[0m futures-core v0.3.34
+[1m[92m  Downloaded[0m futures-sink v0.3.34
+[1m[92m  Downloaded[0m subtle v2.6.1
+[1m[92m  Downloaded[0m httpdate v1.0.3
+[1m[92m  Downloaded[0m itoa v1.0.19
+[1m[92m  Downloaded[0m percent-encoding v2.3.2
+[1m[92m  Downloaded[0m rustc-hash v2.1.4
+[1m[92m  Downloaded[0m lru-slab v0.1.3
+[1m[92m  Downloaded[0m chunked_transfer v1.5.0
+[1m[92m  Downloaded[0m lofty_attr v0.11.1
+[1m[92m  Downloaded[0m rand_pcg v0.10.3
+[1m[92m  Downloaded[0m cfg-if v1.0.5
+[1m[92m  Downloaded[0m stable_deref_trait v1.2.1
+[1m[92m  Downloaded[0m try-lock v0.2.5
+[1m[92m  Downloaded[0m ogg_pager v0.7.2
+[1m[92m  Downloaded[0m sync_wrapper v1.0.3
+[1m[92m  Downloaded[0m tokio-macros v2.7.2
+[1m[92m  Downloaded[0m tower-layer v0.3.3
+[1m[92m  Downloaded[0m serde_urlencoded v0.7.1
+[1m[92m  Downloaded[0m compression-core v0.4.34
+[1m[92m  Downloaded[0m potential_utf v0.1.6
+[1m[92m  Downloaded[0m thiserror-impl v2.0.21
+[1m[92m  Downloaded[0m http-body-util v0.1.5
+[1m[92m  Downloaded[0m futures-task v0.3.34
+[1m[92m  Downloaded[0m ascii v1.1.0
+[1m[92m  Downloaded[0m base64 v0.23.1
+[1m[92m  Downloaded[0m data-encoding v2.11.1
+[1m[92m  Downloaded[0m idna_adapter v1.2.2
+[1m[92m  Downloaded[0m rand_core v0.10.1
+[1m[92m  Downloaded[0m simd-adler32 v0.3.10
+[1m[92m  Downloaded[0m slab v0.4.12
+[1m[92m  Downloaded[0m displaydoc v0.2.7
+[1m[92m  Downloaded[0m paste v1.0.15
+[1m[92m  Downloaded[0m quote v1.0.47
+[1m[92m  Downloaded[0m shlex v2.0.1
+[1m[92m  Downloaded[0m synstructure v0.14.0
+[1m[92m  Downloaded[0m thiserror v2.0.21
+[1m[92m  Downloaded[0m tinystr v0.8.5
+[1m[92m  Downloaded[0m utf_types v1.0.0
+[1m[92m  Downloaded[0m compression-codecs v0.4.49
+[1m[92m  Downloaded[0m find-msvc-tools v0.1.18
+[1m[92m  Downloaded[0m futures-channel v0.3.34
+[1m[92m  Downloaded[0m getrandom v0.2.17
+[1m[92m  Downloaded[0m yoke-derive v0.8.4
+[1m[92m  Downloaded[0m bitflags v2.13.2
+[1m[92m  Downloaded[0m hyper-rustls v0.27.10
+[1m[92m  Downloaded[0m ipnet v2.12.3
+[1m[92m  Downloaded[0m litemap v0.8.3
+[1m[92m  Downloaded[0m once_cell v1.21.4
+[1m[92m  Downloaded[0m quinn-udp v0.5.16
+[1m[92m  Downloaded[0m smallvec v1.16.6
+[1m[92m  Downloaded[0m untrusted v0.9.0
+[1m[92m  Downloaded[0m byteorder v1.5.1
+[1m[92m  Downloaded[0m cpufeatures v0.3.2
+[1m[92m  Downloaded[0m httparse v1.10.1
+[1m[92m  Downloaded[0m pin-project-lite v0.2.19
+[1m[92m  Downloaded[0m rustls-pki-types v1.16.0
+[1m[92m  Downloaded[0m crc32fast v1.5.6
+[1m[92m  Downloaded[0m getrandom v0.4.4
+[1m[92m  Downloaded[0m serde_derive v1.0.230
+[1m[92m  Downloaded[0m want v0.3.2
+[1m[92m  Downloaded[0m zerofrom v0.1.8
+[1m[92m  Downloaded[0m zerofrom-derive v0.1.8
+[1m[92m  Downloaded[0m log v0.4.35
+[1m[92m  Downloaded[0m proc-macro2 v1.0.107
+[1m[92m  Downloaded[0m ryu v1.0.23
+[1m[92m  Downloaded[0m serde_core v1.0.230
+[1m[92m  Downloaded[0m bytes v1.12.2
+[1m[92m  Downloaded[0m chacha20 v0.10.2
+[1m[92m  Downloaded[0m icu_provider v2.4.0
+[1m[92m  Downloaded[0m icu_normalizer_data v2.4.0
+[1m[92m  Downloaded[0m tiny_http v0.12.0
+[1m[92m  Downloaded[0m tinyvec v1.13.3
+[1m[92m  Downloaded[0m icu_locale_core v2.4.0
+[1m[92m  Downloaded[0m miniz_oxide v0.9.1
+[1m[92m  Downloaded[0m serde v1.0.230
+[1m[92m  Downloaded[0m socket2 v0.6.7
+[1m[92m  Downloaded[0m flate2 v1.1.11
+[1m[92m  Downloaded[0m icu_collections v2.4.0
+[1m[92m  Downloaded[0m memchr v2.8.4
+[1m[92m  Downloaded[0m mio v1.2.6
+[1m[92m  Downloaded[0m quinn v0.11.12
+[1m[92m  Downloaded[0m rand v0.10.5
+[1m[92m  Downloaded[0m rustls-webpki v0.103.17
+[1m[92m  Downloaded[0m http v1.6.0
+[1m[92m  Downloaded[0m tracing-core v0.1.37
+[1m[92m  Downloaded[0m utf8_iter v1.1.0
+[1m[92m  Downloaded[0m writeable v0.6.4
+[1m[92m  Downloaded[0m zmij v1.0.23
+[1m[92m  Downloaded[0m async-compression v0.4.54
+[1m[92m  Downloaded[0m hyper-util v0.1.22
+[1m[92m  Downloaded[0m zeroize v1.9.2
+[1m[92m  Downloaded[0m icu_properties v2.4.0
+[1m[92m  Downloaded[0m idna v1.1.0
+[1m[92m  Downloaded[0m serde_json v1.0.157
+[1m[92m  Downloaded[0m cc v1.14.0
+[1m[92m  Downloaded[0m futures-util v0.3.34
+[1m[92m  Downloaded[0m hyper v1.13.1
+[1m[92m  Downloaded[0m icu_properties_data v2.4.0
+[1m[92m  Downloaded[0m reqwest v0.12.28
+[1m[92m  Downloaded[0m tokio-rustls v0.26.6
+[1m[92m  Downloaded[0m unicode-ident v1.0.27
+[1m[92m  Downloaded[0m yoke v0.8.4
+[1m[92m  Downloaded[0m lofty v0.22.4
+[1m[92m  Downloaded[0m zerovec-derive v0.11.7
+[1m[92m  Downloaded[0m quinn-proto v0.11.19
+[1m[92m  Downloaded[0m syn v2.0.119
+[1m[92m  Downloaded[0m syn v3.0.10
+[1m[92m  Downloaded[0m rustls v0.23.49
+[1m[92m  Downloaded[0m icu_normalizer v2.4.0
+[1m[92m  Downloaded[0m libc v0.2.191
+[1m[92m  Downloaded[0m ring v0.17.14
+[1m[92m  Downloaded[0m zerotrie v0.2.5
+[1m[92m  Downloaded[0m url v2.5.9
+[1m[92m  Downloaded[0m tower v0.5.3
+[1m[92m  Downloaded[0m tower-http v0.6.11
+[1m[92m  Downloaded[0m zerovec v0.11.9
+[1m[92m  Downloaded[0m tokio-util v0.7.20
+[1m[92m  Downloaded[0m webpki-roots v1.0.12
+[1m[92m  Downloaded[0m zlib-rs v0.6.9
+[1m[92m  Downloaded[0m tracing v0.1.44
+[1m[92m  Downloaded[0m tokio v1.54.2
+[1m[92m   Compiling[0m proc-macro2 v1.0.107
+[1m[92m   Compiling[0m quote v1.0.47
+[1m[92m   Compiling[0m unicode-ident v1.0.27
+[1m[92m   Compiling[0m libc v0.2.191
+[1m[92m   Compiling[0m stable_deref_trait v1.2.1
+[1m[92m   Compiling[0m cfg-if v1.0.5
+[1m[92m   Compiling[0m pin-project-lite v0.2.19
+[1m[92m   Compiling[0m bytes v1.12.2
+[1m[92m   Compiling[0m futures-core v0.3.34
+[1m[92m   Compiling[0m shlex v2.0.1
+[1m[92m   Compiling[0m find-msvc-tools v0.1.18
+[1m[92m   Compiling[0m itoa v1.0.19
+[1m[92m   Compiling[0m cc v1.14.0
+[1m[92m   Compiling[0m smallvec v1.16.6
+[1m[92m   Compiling[0m litemap v0.8.3
+[1m[92m   Compiling[0m writeable v0.6.4
+[1m[92m   Compiling[0m utf_types v1.0.0
+[1m[92m   Compiling[0m syn v3.0.10
+[1m[92m   Compiling[0m utf8_iter v1.1.0
+[1m[92m   Compiling[0m crc32fast v1.5.6
+[1m[92m   Compiling[0m icu_normalizer_data v2.4.0
+[1m[92m   Compiling[0m icu_properties_data v2.4.0
+[1m[92m   Compiling[0m socket2 v0.6.7
+[1m[92m   Compiling[0m mio v1.2.6
+[1m[92m   Compiling[0m ring v0.17.14
+[1m[92m   Compiling[0m http v1.6.0
+[1m[92m   Compiling[0m adler2 v2.0.1
+[1m[92m   Compiling[0m percent-encoding v2.3.2
+[1m[92m   Compiling[0m simd-adler32 v0.3.10
+[1m[92m   Compiling[0m zeroize v1.9.2
+[1m[92m   Compiling[0m rustls-pki-types v1.16.0
+[1m[92m   Compiling[0m http-body v1.1.0
+[1m[92m   Compiling[0m miniz_oxide v0.9.1
+[1m[92m   Compiling[0m getrandom v0.2.17
+[1m[92m   Compiling[0m futures-task v0.3.34
+[1m[92m   Compiling[0m slab v0.4.12
+[1m[92m   Compiling[0m httparse v1.10.1
+[1m[92m   Compiling[0m serde_core v1.0.230
+[1m[92m   Compiling[0m untrusted v0.9.0
+[1m[92m   Compiling[0m futures-util v0.3.34
+[1m[92m   Compiling[0m flate2 v1.1.11
+[1m[92m   Compiling[0m synstructure v0.14.0
+[1m[92m   Compiling[0m sync_wrapper v1.0.3
+[1m[92m   Compiling[0m memchr v2.8.4
+[1m[92m   Compiling[0m rustls v0.23.49
+[1m[92m   Compiling[0m try-lock v0.2.5
+[1m[92m   Compiling[0m tower-service v0.3.3
+[1m[92m   Compiling[0m want v0.3.2
+[1m[92m   Compiling[0m zerofrom-derive v0.1.8
+[1m[92m   Compiling[0m yoke-derive v0.8.4
+[1m[92m   Compiling[0m zerovec-derive v0.11.7
+[1m[92m   Compiling[0m displaydoc v0.2.7
+[1m[92m   Compiling[0m zerofrom v0.1.8
+[1m[92m   Compiling[0m tokio-macros v2.7.2
+[1m[92m   Compiling[0m yoke v0.8.4
+[1m[92m   Compiling[0m zerovec v0.11.9
+[1m[92m   Compiling[0m zerotrie v0.2.5
+[1m[92m   Compiling[0m tokio v1.54.2
+[1m[92m   Compiling[0m tinystr v0.8.5
+[1m[92m   Compiling[0m icu_locale_core v2.4.0
+[1m[92m   Compiling[0m potential_utf v0.1.6
+[1m[92m   Compiling[0m icu_collections v2.4.0
+[1m[92m   Compiling[0m icu_provider v2.4.0
+[1m[92m   Compiling[0m icu_normalizer v2.4.0
+[1m[92m   Compiling[0m icu_properties v2.4.0
+[1m[92m   Compiling[0m form_urlencoded v1.2.3
+[1m[92m   Compiling[0m subtle v2.6.1
+[1m[92m   Compiling[0m zmij v1.0.23
+[1m[92m   Compiling[0m atomic-waker v1.1.2
+[1m[92m   Compiling[0m compression-core v0.4.34
+[1m[92m   Compiling[0m once_cell v1.21.4
+[1m[92m   Compiling[0m idna_adapter v1.2.2
+[1m[92m   Compiling[0m serde v1.0.230
+[1m[92m   Compiling[0m tracing-core v0.1.37
+[1m[92m   Compiling[0m idna v1.1.0
+[1m[92m   Compiling[0m tracing v0.1.44
+[1m[92m   Compiling[0m hyper v1.13.1
+[1m[92m   Compiling[0m compression-codecs v0.4.49
+[1m[92m   Compiling[0m rustls-webpki v0.103.17
+[1m[92m   Compiling[0m serde_derive v1.0.230
+[1m[92m   Compiling[0m futures-channel v0.3.34
+[1m[92m   Compiling[0m log v0.4.35
+[1m[92m   Compiling[0m futures-sink v0.3.34
+[1m[92m   Compiling[0m tower-layer v0.3.3
+[1m[92m   Compiling[0m ipnet v2.12.3
+[1m[92m   Compiling[0m base64 v0.23.1
+[1m[92m   Compiling[0m paste v1.0.15
+[1m[92m   Compiling[0m serde_json v1.0.157
+[1m[92m   Compiling[0m hyper-util v0.1.22
+[1m[92m   Compiling[0m tower v0.5.3
+[1m[92m   Compiling[0m tokio-util v0.7.20
+[1m[92m   Compiling[0m async-compression v0.4.54
+[1m[92m   Compiling[0m url v2.5.9
+[1m[92m   Compiling[0m http-body-util v0.1.5
+[1m[92m   Compiling[0m webpki-roots v1.0.12
+[1m[92m   Compiling[0m syn v2.0.119
+[1m[92m   Compiling[0m tokio-rustls v0.26.6
+[1m[92m   Compiling[0m byteorder v1.5.1
+[1m[92m   Compiling[0m bitflags v2.13.2
+[1m[92m   Compiling[0m ryu v1.0.23
+[1m[92m   Compiling[0m tower-http v0.6.11
+[1m[92m   Compiling[0m serde_urlencoded v0.7.1
+[1m[92m   Compiling[0m hyper-rustls v0.27.10
+[1m[92m   Compiling[0m ogg_pager v0.7.2
+[1m[92m   Compiling[0m data-encoding v2.11.1
+[1m[92m   Compiling[0m ascii v1.1.0
+[1m[92m   Compiling[0m chunked_transfer v1.5.0
+[1m[92m   Compiling[0m httpdate v1.0.3
+[1m[92m   Compiling[0m base64 v0.22.1
+[1m[92m   Compiling[0m tiny_http v0.12.0
+[1m[92m   Compiling[0m reqwest v0.12.28
+[1m[92m   Compiling[0m lofty_attr v0.11.1
+[1m[92m   Compiling[0m lofty v0.22.4
+[1m[92m   Compiling[0m veyra-music v0.3.0 (/home/runner/work/veyra/veyra/src-tauri/music)
+[1m[92m    Finished[0m `test` profile [unoptimized + debuginfo] target(s) in 31.04s
+[1m[92m     Running[0m unittests src/lib.rs (target/debug/build/veyra-music/a889b49795ad3eb5/out/veyra_music-a889b49795ad3eb5)
+
+running 18 tests
+test audius::tests::live_audius ... audius: 10 results, first Some(Track { source: "audius", id: "YmJWK", title: "kirbytape mix vol. 13 - lofi house edition", artist: "omgkirby", duration: 1690.0, artwork: Some("https://v.monophonic.digital/content/QmPHYjy9G8XDH6izXRJeBU7zD3NEeyuh6vap2cATvkisfu/480x480.jpg"), url: Some("https://api.audius.co/v1/tracks/YmJWK/stream?app_name=VEYRA") })
+audius stream status 200 OK type Some("audio/mpeg")
+ok
+test local::tests::base64_matches_reference ... ok
+test local::tests::scans_and_falls_back_to_file_names ... ok
+test lyrics::tests::live_lyrics ... lyrics: 40 synced lines, first Some(LyricLine { time: 14.49, text: "Yeah" })
+feat lyrics: 76 synced lines
+ok
+test lyrics::tests::picks_synced_with_matching_length ... ok
+test radio::tests::live_radio ... radio: 40 stations, first Some(Track { source: "radio", id: "15d870bb-86aa-4f97-8360-b586f71886d4", title: "Radio Digital Malayali", artist: "bollywood · hindi · indian", duration: 0.0, artwork: Some("https://radio.digitalmalayali.in/static/uploads/album_art.1688135987.jpg"), url: Some("https://radio.digitalmalayali.in/listen/stream/radio.mp3") })
+ok
+test server::tests::ranges ... ok
+test server::tests::serves_only_allowed_files_with_seeking ... ok
+test spotify::tests::live_import ... spotify https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M: 'Today’s Top Hits' 50 tracks, first Some(Track { source: "match", id: "spotify:track:0KZi2EIPlUGzm75Mcp9MGo", title: "VOGUE (feat. Tame Impala & FKA Twigs)", artist: "Don Toliver", duration: 187.906, artwork: Some("https://i.scdn.co/image/ab67706f0000000221a4937872f1dc81e2f37cd1"), url: None })
+spotify https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy: 'Global Warming' 18 tracks, first Some(Track { source: "match", id: "spotify:track:6OmhkSOpvYBokMKQxpIGx2", title: "Global Warming (feat. Sensato)", artist: "Pitbull", duration: 85.4, artwork: Some("https://image-cdn-fa.spotifycdn.com/image/ab67616d00001e022c5b24ecfa39523a75c993c4"), url: None })
+spotify https://open.spotify.com/track/0VjIjW4GlUZAMYd2vXMi3b: 'Blinding Lights' 1 tracks, first Some(Track { source: "match", id: "spotify:track:0VjIjW4GlUZAMYd2vXMi3b", title: "Blinding Lights", artist: "The Weeknd", duration: 200.04, artwork: Some("https://image-cdn-fa.spotifycdn.com/image/ab67616d00001e028863bc11d2aa12b54f5aeb36"), url: None })
+ok
+test spotify::tests::reads_embed_json ... ok
+test text::tests::coding ... ok
+test text::tests::durations ... ok
+test text::tests::links ... ok
+test text::tests::lrc ... ok
+test text::tests::noise ... ok
+test text::tests::titles ... ok
+test youtube::tests::live_search_and_playlist ... search: 20 results, first: Some(Track { source: "youtube", id: "CCHdMIEGaaM", title: "Daft Punk - Get Lucky (Official Video) feat. Pharrell Williams and Nile Rodgers", artist: "convar HUN", duration: 248.0, artwork: Some("https://i.ytimg.com/vi/CCHdMIEGaaM/mqdefault.jpg"), url: None })
+match: Track { source: "youtube", id: "fHI8X4OXluQ", title: "Blinding Lights", artist: "The Weeknd", duration: 204.0, artwork: Some("https://i.ytimg.com/vi/fHI8X4OXluQ/mqdefault.jpg"), url: None }
+mix 'YouTube playlist': 25 tracks
+playlist PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI 'Popular Music Videos': 182 tracks, first Some(Track { source: "youtube", id: "fOT0BUpITw8", title: "BELLAKEO (Video Oficial) - Peso Pluma, Anitta", artist: "Peso Pluma", duration: 235.0, artwork: Some("https://i.ytimg.com/vi/fOT0BUpITw8/mqdefault.jpg"), url: None })
+playlist PL4fGSI1pDJn6puJdseH2Rt9sMvt9E2M4i 'Top 100 Songs Global': 99 tracks, first Some(Track { source: "youtube", id: "Ddm7VUgw5Vw", title: "DILRUBA DILNASHEEN - Dilfek - Rito Riba | Siddhant Kaushal | Arjun & Zahabiya | Anshul Garg", artist: "Play DMF and RITO RIBA", duration: 178.0, artwork: Some("https://i.ytimg.com/vi/Ddm7VUgw5Vw/mqdefault.jpg"), url: None })
+playlist PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG 'Billboard Top 50 This Week 2026 & Top Billboard Hot 100 Songs 2026 Hits Playlist': 149 tracks, first Some(Track { source: "youtube", id: "hLOheGDwD_0", title: "Ella Langley - Choosin' Texas (Official Lyric Video)", artist: "Ella Langley", duration: 232.0, artwork: Some("https://i.ytimg.com/vi/hLOheGDwD_0/mqdefault.jpg"), url: None })
+playlist PL15B1E77BB5708555 'Most Viewed Songs On Youtube': 200 tracks, first Some(Track { source: "youtube", id: "kJQP7kiw5Fk", title: "Luis Fonsi - Despacito ft. Daddy Yankee", artist: "Luis Fonsi", duration: 282.0, artwork: Some("https://i.ytimg.com/vi/kJQP7kiw5Fk/mqdefault.jpg"), url: None })
+video: Track { source: "youtube", id: "dQw4w9WgXcQ", title: "Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)", artist: "Rick Astley", duration: 0.0, artwork: Some("https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg"), url: None }
+ok
+test youtube::tests::prefers_the_studio_version ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.79s
+
+[1m[92m   Doc-tests[0m veyra_music
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
