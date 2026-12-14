@@ -12,7 +12,8 @@
         "transparent": true,
         "dragDropEnabled": true,
         "decorations": false,
-        "shadow": true
+        "shadow": true,
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,ElasticOverscroll --autoplay-policy=no-user-gesture-required"
       }
     ]
   }

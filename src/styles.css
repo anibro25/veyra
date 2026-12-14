@@ -122,7 +122,14 @@ html,
 body,
 #root {
   height: 100%;
-  overflow: hidden;
+  overflow: clip;
+}
+/* Touchpad swipes must never bounce, pan or "go back" the whole app: scrolling stays inside the
+   panel under the pointer. */
+html,
+body,
+* {
+  overscroll-behavior: none;
 }
 body {
   background: var(--bg);

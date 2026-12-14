@@ -38,7 +38,17 @@ pub fn run() {
                 let _ = app.emit("open-files", files);
             }
         }))
-        .plugin(tauri_plugin_window_state::Builder::default().build())
+        .plugin(
+            // Size, position and maximized state are restored; window decorations are not, so an
+            // older saved state can never bring the system title bar back on top of VEYRA's own.
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(
+                    tauri_plugin_window_state::StateFlags::all()
+                        & !tauri_plugin_window_state::StateFlags::DECORATIONS
+                        & !tauri_plugin_window_state::StateFlags::VISIBLE,
+                )
+                .build(),
+        )
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(LaunchFiles(Mutex::new(document_args(&args))))
@@ -47,6 +57,12 @@ pub fn run() {
             std::fs::create_dir_all(&dir)?;
             let conn = db::open(&dir.join("veyra.db"))?;
             app.manage(db::Db(Mutex::new(conn)));
+            // Windows draws VEYRA's own title bar; make sure the system one is off even if an
+            // earlier version saved it as on.
+            #[cfg(windows)]
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.set_decorations(false);
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

@@ -71,8 +71,25 @@ async function renderToCanvas(
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
-  await page.render({ canvas, viewport }).promise;
+  try {
+    await page.render({ canvas, viewport }).promise;
+  } finally {
+    releasePage(page);
+  }
   return canvas;
+}
+
+/**
+ * Frees the decoded images and fonts PDF.js keeps for a page after an off-screen render.
+ * Without this, every thumbnail or capture of a long scanned PDF stays in memory until the
+ * WebView runs out of it. PDF.js defers the cleanup while the viewer is still drawing the page.
+ */
+export function releasePage(page: { cleanup: () => boolean }) {
+  try {
+    page.cleanup();
+  } catch {
+    /* page already destroyed */
+  }
 }
 
 /** Renders a page thumbnail and returns an object URL (caller must revoke it). */
@@ -228,11 +245,15 @@ export async function renderRegion(
     ctx.fillStyle = background;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
-  await page.render({
-    canvas,
-    viewport,
-    transform: [1, 0, 0, 1, -r.x * scale, -r.y * scale],
-    annotationMode: pdfjs.AnnotationMode.ENABLE_STORAGE,
-  }).promise;
+  try {
+    await page.render({
+      canvas,
+      viewport,
+      transform: [1, 0, 0, 1, -r.x * scale, -r.y * scale],
+      annotationMode: pdfjs.AnnotationMode.ENABLE_STORAGE,
+    }).promise;
+  } finally {
+    releasePage(page);
+  }
   return canvas;
 }
