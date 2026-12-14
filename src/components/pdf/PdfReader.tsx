@@ -446,6 +446,9 @@ export function PdfReader({ tab, visible, focused }: { tab: Tab; visible: boolea
       linkService,
       findController,
       removePageBorders: true,
+      // 16 megapixels per page canvas; deeper zoom is drawn by PDF.js's detail canvas for the
+      // visible area only, which keeps memory flat on large scanned pages.
+      maxCanvasPixels: 2 ** 24,
       annotationMode: pdfjs.AnnotationMode.ENABLE_FORMS,
       annotationEditorMode: pdfjs.AnnotationEditorType.DISABLE,
     });

@@ -1,6 +1,7 @@
 mod commands;
 mod db;
 mod files;
+mod music;
 mod workspace;
 #[cfg(windows)]
 mod win;
@@ -51,6 +52,7 @@ pub fn run() {
         )
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .manage(music::Music::default())
         .manage(LaunchFiles(Mutex::new(document_args(&args))))
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
@@ -109,6 +111,19 @@ pub fn run() {
             commands::apply_mica,
             commands::open_with_status,
             commands::set_open_with,
+            music::music_search,
+            music::music_trending,
+            music::music_import,
+            music::music_match,
+            music::music_lyrics,
+            music::music_player_url,
+            music::music_scan,
+            music::music_read_files,
+            music::music_file_url,
+            music::music_artwork,
+            music::music_playlists,
+            music::music_save_playlist,
+            music::music_delete_playlist,
         ])
         .run(tauri::generate_context!())
         .expect("error while running VEYRA");

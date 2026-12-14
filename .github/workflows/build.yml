@@ -54,6 +54,27 @@ jobs:
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Preview build ${{ github.sha }}"
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" preview-dist
 
+  # Music module: unit tests plus live checks against YouTube, Spotify, LRCLIB, Audius and radio.
+  music:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Test
+        working-directory: src-tauri/music
+        run: |
+          set -o pipefail
+          cargo test -- --include-ignored --nocapture --test-threads=1 2>&1 | tee /tmp/music.log
+      - name: Publish log
+        if: always() && github.event_name == 'push'
+        run: |
+          mkdir -p /tmp/mlog && cp /tmp/music.log /tmp/mlog/ 2>/dev/null || echo "no log" > /tmp/mlog/music.log
+          cd /tmp/mlog && git init -q -b ci-log-music && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Log ${{ github.sha }}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" ci-log-music
+
   # Native installers for every platform.
   bundle:
     needs: frontend

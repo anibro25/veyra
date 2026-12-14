@@ -77,6 +77,14 @@ CREATE TABLE signatures (
     data    TEXT NOT NULL,
     created INTEGER NOT NULL
 );
+"#, r#"
+CREATE TABLE music_playlists (
+    id      TEXT PRIMARY KEY,
+    name    TEXT NOT NULL,
+    data    TEXT NOT NULL,
+    created INTEGER NOT NULL,
+    updated INTEGER NOT NULL
+);
 "#];
 
 pub fn open(path: &Path) -> rusqlite::Result<Connection> {

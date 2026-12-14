@@ -1,0 +1,99 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>VEYRA player</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  #p { position: absolute; inset: 0; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<div id="p"></div>
+<script>
+// Hosts YouTube's official embedded player for VEYRA and relays commands and state between
+// the app (the parent window) and the player via postMessage.
+(function () {
+  var player = null, ready = false, pending = null, last = 0;
+  function send(m) { m.veyra = "yt"; parent.postMessage(m, "*"); }
+  function tick(force) {
+    if (!player || !ready) return;
+    var state = -1;
+    try { state = player.getPlayerState(); } catch (e) { return; }
+    var now = Date.now();
+    if (!force && state !== 1 && now - last < 1000) return;
+    last = now;
+    var d = {};
+    try { d = player.getVideoData() || {}; } catch (e) {}
+    send({
+      ev: "time",
+      time: player.getCurrentTime() || 0,
+      duration: player.getDuration() || 0,
+      state: state,
+      title: d.title || "",
+      author: d.author || "",
+      id: d.video_id || ""
+    });
+  }
+  function run(m) {
+    switch (m.cmd) {
+      case "load":
+        if (m.volume != null) player.setVolume(m.volume);
+        if (m.autoplay === false) player.cueVideoById({ videoId: m.id, startSeconds: m.start || 0 });
+        else player.loadVideoById({ videoId: m.id, startSeconds: m.start || 0 });
+        break;
+      case "play": player.playVideo(); break;
+      case "pause": player.pauseVideo(); break;
+      case "stop": player.stopVideo(); break;
+      case "seek": player.seekTo(m.time, true); break;
+      case "volume":
+        player.setVolume(m.volume);
+        if (m.muted) player.mute(); else player.unMute();
+        break;
+      case "rate": player.setPlaybackRate(m.rate); break;
+    }
+    tick(true);
+  }
+  window.onYouTubeIframeAPIReady = function () {
+    player = new YT.Player("p", {
+      width: "100%",
+      height: "100%",
+      playerVars: { autoplay: 1, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, playsinline: 1, rel: 0 },
+      events: {
+        onReady: function () {
+          ready = true;
+          send({ ev: "ready" });
+          if (pending) { run(pending); pending = null; }
+        },
+        onStateChange: function (e) {
+          send({ ev: "state", state: e.data });
+          if (e.data === 0) send({ ev: "ended" });
+          tick(true);
+        },
+        onError: function (e) { send({ ev: "error", code: e.data }); }
+      }
+    });
+  };
+  window.addEventListener("message", function (e) {
+    if (e.source !== parent) return;
+    var m = e.data;
+    if (!m || m.veyra !== "yt" || !m.cmd) return;
+    if (!ready) {
+      if (m.cmd === "load") pending = m;
+      else if (pending && m.cmd === "pause") pending.autoplay = false;
+      else if (pending && m.cmd === "play") pending.autoplay = true;
+      return;
+    }
+    run(m);
+  });
+  setInterval(function () { tick(false); }, 250);
+  var s = document.createElement("script");
+  s.src = "https://www.youtube.com/iframe_api";
+  s.onerror = function () { send({ ev: "error", code: "network" }); };
+  document.head.appendChild(s);
+  send({ ev: "loaded" });
+})();
+</script>
+</body>
+</html>
