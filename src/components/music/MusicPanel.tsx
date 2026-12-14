@@ -92,7 +92,7 @@ function Panel() {
           useMusic.setState({ open: false });
         }
       }}
-      className="glass anim-pop fixed right-2 z-[65] flex w-[min(400px,calc(100vw-16px))] flex-col overflow-hidden rounded-xl border border-border bg-elevated/95 shadow-[var(--shadow)]"
+      className="anim-pop fixed right-2 z-[65] flex w-[min(400px,calc(100vw-16px))] flex-col overflow-hidden rounded-xl border border-border bg-elevated shadow-[var(--shadow)]"
       style={{ top: "calc(var(--tab-h) + 16px)", height: "min(660px, calc(100vh - var(--tab-h) - 28px))" }}
     >
       <header className="flex h-11 shrink-0 items-center gap-1 border-b border-border px-2">
@@ -104,13 +104,15 @@ function Panel() {
               type="button"
               aria-current={tab === t.id ? "page" : undefined}
               onClick={() => useMusic.setState({ tab: t.id })}
+              title={t.label}
+              aria-label={t.label}
               className={cx(
-                "inline-flex h-7 min-w-0 items-center gap-1 rounded-md px-2 text-[12px] transition-colors",
+                "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-[12px] transition-colors",
                 tab === t.id ? "bg-hover font-medium text-text" : "text-muted hover:bg-hover hover:text-text",
               )}
             >
               {t.icon}
-              <span className="truncate">{t.label}</span>
+              {tab === t.id && <span>{t.label}</span>}
             </button>
           ))}
         </nav>
@@ -578,7 +580,7 @@ function LyricsView() {
       ref={scrollRef}
       onWheel={() => (userScrolledAt.current = Date.now())}
       onPointerDown={() => (userScrolledAt.current = Date.now())}
-      className="veyra-lyrics min-h-0 flex-1 overflow-y-auto px-5 py-6"
+      className="veyra-lyrics relative min-h-0 flex-1 overflow-y-auto px-5 py-6"
       style={{ fontSize: size }}
     >
       {synced.length ? (
@@ -591,7 +593,7 @@ function LyricsView() {
               onClick={() => seek(line.time)}
               className={cx(
                 "block w-full rounded-md px-1 py-1 text-left font-semibold leading-snug transition-[color,opacity,transform] duration-300",
-                i === active ? "text-text" : i < active ? "text-muted opacity-60" : "text-muted opacity-80 hover:opacity-100",
+                i === active ? "text-text" : i < active ? "text-muted opacity-40 hover:opacity-80" : "text-muted opacity-60 hover:opacity-100",
                 i === active && "origin-left scale-[1.03]",
                 !line.text && "h-4",
               )}
@@ -832,7 +834,7 @@ function SearchTab() {
                   track={t}
                   active={current?.source === t.source && current.id === t.id}
                   playing={status === "playing"}
-                  onPlay={() => playNow(t)}
+                  onPlay={() => (useMusic.getState().queue.length ? playNow(t) : playTracks(list, i))}
                 />
               ))}
             </div>
