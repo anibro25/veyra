@@ -1,8 +1,21 @@
 # VEYRA
 
-A private, fully offline document workspace for Windows, macOS and Linux.
+A private, offline-first document workspace for Windows, macOS and Linux.
 
 No accounts, no cloud, no telemetry, no ads. Documents and everything VEYRA knows about them stay on your computer.
+
+## New in version 0.3
+
+- **Music while you read.** Open it from the headphones button or with Ctrl+Alt+M:
+  - search YouTube or Audius (free full-length music)
+  - paste a YouTube video or playlist link, or a Spotify playlist, album or song link (Spotify songs play in full through matching YouTube uploads)
+  - internet radio stations by mood (lo-fi, jazz, classical, piano and more)
+  - your own music folders (MP3, M4A, FLAC, OGG, WAV), fully offline
+  - live, time-synced lyrics from LRCLIB (or a matching `.lrc` file), click a line to jump there
+  - queue with drag to reorder, shuffle, repeat, saved playlists, and a mini player in the title bar
+  - Ctrl+Alt+Space play/pause, Ctrl+Alt+→ / ← next and previous
+- **Large PDFs:** page thumbnails and captures no longer keep every page's images in memory, which made the last pages of 300–400 page scanned PDFs fail to render.
+- **Windows:** the system title bar no longer appears on top of VEYRA's own, and touchpad swipes no longer bounce or slide the whole window.
 
 ## What's in version 0.2
 
@@ -58,6 +71,6 @@ npx tauri build    # create installers in src-tauri/target/release/bundle
 
 ## Privacy
 
-VEYRA makes no network connections of its own. The only way anything leaves your computer is when you confirm opening a web link found inside a document, which hands it to your browser.
+Documents never leave your computer. VEYRA makes no network connections of its own except for the optional music player, and only after you turn on online music: then it talks to YouTube, Spotify's public embed pages, Audius, radio-browser.info and LRCLIB (lyrics), and only to find and play music. Music from your own folders works with online music off. Opening a web link found inside a document hands it to your browser after you confirm.
 
 Library data (settings, recent documents, reading positions, bookmarks, annotations, canvases, signatures) is stored in VEYRA's app data folder (`%APPDATA%\app.veyra.desktop` on Windows). Backups made before saving are kept in its `backups` subfolder.
